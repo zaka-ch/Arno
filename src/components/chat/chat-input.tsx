@@ -26,9 +26,11 @@ const QUICK_ACTIONS = [
 interface ChatInputProps {
   onSend: (message: string, image?: string) => void;
   disabled: boolean;
+  /** Off on the welcome screen, which has suggestions of its own. */
+  showQuickActions: boolean;
 }
 
-export function ChatInput({ onSend, disabled }: ChatInputProps) {
+export function ChatInput({ onSend, disabled, showQuickActions }: ChatInputProps) {
   const [text, setText] = useState("");
   const [image, setImage] = useState<string>();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -61,23 +63,25 @@ export function ChatInput({ onSend, disabled }: ChatInputProps) {
   }
 
   return (
-    <div className="shrink-0 border-t border-border p-4">
+    <div className="shrink-0 p-4">
       <div className="mx-auto max-w-3xl">
-        <div className="scrollbar-hide mb-3 flex gap-2 overflow-x-auto">
-          {QUICK_ACTIONS.map(({ icon: Icon, label, prompt }) => (
-            <button
-              key={label}
-              type="button"
-              onClick={() => {
-                setText(prompt);
-                textareaRef.current?.focus();
-              }}
-              className="flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-xs font-medium whitespace-nowrap text-secondary-foreground transition-colors hover:bg-secondary/80"
-            >
-              <Icon className="size-3" /> {label}
-            </button>
-          ))}
-        </div>
+        {showQuickActions && (
+          <div className="scrollbar-hide mb-3 flex gap-2 overflow-x-auto">
+            {QUICK_ACTIONS.map(({ icon: Icon, label, prompt }) => (
+              <button
+                key={label}
+                type="button"
+                onClick={() => {
+                  setText(prompt);
+                  textareaRef.current?.focus();
+                }}
+                className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-sm whitespace-nowrap text-muted-foreground transition-colors hover:border-input hover:text-foreground"
+              >
+                <Icon className="size-4" /> {label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {image && (
           <div className="relative mb-2 w-fit">
@@ -98,7 +102,7 @@ export function ChatInput({ onSend, disabled }: ChatInputProps) {
           </div>
         )}
 
-        <div className="flex items-end gap-2 rounded-2xl border border-border bg-card p-2 focus-within:border-primary/50">
+        <div className="flex items-end gap-2 rounded-2xl border border-input bg-card p-2 focus-within:border-primary-text">
           <input ref={fileInputRef} type="file" accept="image/*" hidden onChange={handleFile} />
           <Button
             variant="ghost"
@@ -117,8 +121,8 @@ export function ChatInput({ onSend, disabled }: ChatInputProps) {
             onChange={(event) => setText(event.target.value)}
             onKeyDown={handleKeyDown}
             aria-label="Message"
-            placeholder={image ? "Ask Arno about this photo…" : "Ask Arno anything about fitness…"}
-            className="field-sizing-content max-h-48 min-h-9 min-w-0 flex-1 resize-none bg-transparent py-2 text-sm outline-none placeholder:text-muted-foreground"
+            placeholder={image ? "Ask Arno about this photo…" : "Ask Arno anything…"}
+            className="field-sizing-content max-h-48 min-h-10 min-w-0 flex-1 resize-none bg-transparent py-2 text-base outline-none placeholder:text-muted-foreground"
           />
           <Button size="icon" aria-label="Send" disabled={!canSend} onClick={submit}>
             <Send />

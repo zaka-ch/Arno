@@ -1,7 +1,6 @@
 import { Calculator, Copy, Dumbbell, Pill, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 
-import { ArnoLogo } from "@/components/arno-logo";
 import { Button } from "@/components/ui/button";
 import type { Message } from "@/hooks/use-chat";
 import { formatLogTags } from "@/lib/ai/log-tags";
@@ -10,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { Markdown } from "./markdown";
 
 interface MessageListProps {
+  firstName: string;
   messages: Message[];
   isReplying: boolean;
   onSuggestion: (text: string) => void;
@@ -17,15 +17,16 @@ interface MessageListProps {
 }
 
 export function MessageList({
+  firstName,
   messages,
   isReplying,
   onSuggestion,
   onSaveWorkout,
 }: MessageListProps) {
-  if (messages.length === 0) return <Welcome onSuggestion={onSuggestion} />;
+  if (messages.length === 0) return <Welcome firstName={firstName} onSuggestion={onSuggestion} />;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8 pb-8">
       {messages.map((message, index) =>
         message.role === "user" ? (
           <UserMessage key={message.id} message={message} />
@@ -44,13 +45,13 @@ export function MessageList({
 
 function UserMessage({ message }: { message: Message }) {
   return (
-    <div className="ml-auto w-fit max-w-[85%] rounded-2xl border border-primary/20 bg-primary/10 px-4 py-3">
+    <div className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-muted px-4 py-3">
       {message.image && (
         // eslint-disable-next-line @next/next/no-img-element -- local data URL
         <img src={message.image} alt="Attached photo" className="max-h-60 rounded-lg" />
       )}
       {message.content && (
-        <p dir="auto" className={cn("text-sm whitespace-pre-wrap", message.image && "mt-2")}>
+        <p dir="auto" className={cn("whitespace-pre-wrap", message.image && "mt-2")}>
           {message.content}
         </p>
       )}
@@ -76,23 +77,22 @@ function Reply({ message, isStreaming, onSaveWorkout }: ReplyProps) {
     }
   }
 
+  if (!text) return isStreaming && <TypingDots />;
+
   return (
-    <div className="flex gap-4">
-      <ArnoLogo className="size-8 shrink-0" />
-      <div className="min-w-0 max-w-2xl">
-        <div className="rounded-2xl border border-border bg-card px-4 py-3">
-          {text ? (
-            <Markdown onSaveTable={isStreaming ? undefined : onSaveWorkout}>{text}</Markdown>
-          ) : (
-            isStreaming && <TypingDots />
-          )}
-        </div>
-        {!isStreaming && !message.isError && (
-          <Button variant="ghost" size="icon-sm" aria-label="Copy" className="mt-1" onClick={copy}>
-            <Copy />
-          </Button>
-        )}
-      </div>
+    <div>
+      <Markdown onSaveTable={isStreaming ? undefined : onSaveWorkout}>{text}</Markdown>
+      {!isStreaming && !message.isError && (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Copy"
+          className="mt-1 -ml-2.5 text-muted-foreground"
+          onClick={copy}
+        >
+          <Copy />
+        </Button>
+      )}
     </div>
   );
 }
@@ -103,7 +103,7 @@ function TypingDots() {
       {[0, 150, 300].map((delay) => (
         <span
           key={delay}
-          className="size-2 animate-bounce rounded-full bg-primary"
+          className="size-2 animate-bounce rounded-full bg-primary-text"
           style={{ animationDelay: `${delay}ms` }}
         />
       ))}
@@ -118,27 +118,34 @@ const SUGGESTIONS = [
   { icon: Pill, text: "Best supplements for muscle recovery?" },
 ];
 
-function Welcome({ onSuggestion }: { onSuggestion: (text: string) => void }) {
+interface WelcomeProps {
+  firstName: string;
+  onSuggestion: (text: string) => void;
+}
+
+function Welcome({ firstName, onSuggestion }: WelcomeProps) {
   return (
-    <div className="flex min-h-[60vh] flex-col items-center justify-center text-center">
-      <ArnoLogo className="mb-8 size-20" />
-      <h2 className="mb-3 text-3xl font-bold">Welcome to ARNO</h2>
-      <p className="mb-10 max-w-md text-muted-foreground">
-        Your AI fitness coach. Ask about workouts, nutrition or supplements, or log a meal or a PR,
-        in Darja, Arabic, French or English.
+    <div className="flex min-h-full flex-col justify-end sm:justify-center">
+      <h2 className="text-3xl leading-tight font-semibold text-balance sm:text-4xl">
+        Salam {firstName}, what are we training today?
+      </h2>
+      <p className="mt-3 max-w-lg text-muted-foreground">
+        Ask in Darja, Arabic, French or English. Tell Arno what you ate or lifted and it keeps
+        count.
       </p>
-      <div className="grid w-full max-w-xl gap-3 sm:grid-cols-2">
+      <ul className="mt-8 max-w-lg divide-y divide-border border-y border-border">
         {SUGGESTIONS.map(({ icon: Icon, text }) => (
-          <button
-            key={text}
-            type="button"
-            onClick={() => onSuggestion(text)}
-            className="flex items-start gap-3 rounded-xl border border-border bg-card/50 p-4 text-left text-sm text-muted-foreground transition-colors hover:border-primary/30 hover:bg-card hover:text-foreground"
-          >
-            <Icon className="size-5 shrink-0" /> {text}
-          </button>
+          <li key={text}>
+            <button
+              type="button"
+              onClick={() => onSuggestion(text)}
+              className="flex w-full items-center gap-4 py-3.5 text-left transition-colors hover:text-primary-text"
+            >
+              <Icon className="size-5 shrink-0 text-muted-foreground" /> {text}
+            </button>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   );
 }

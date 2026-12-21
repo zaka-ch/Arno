@@ -22,7 +22,7 @@ export function WorkoutDialog({ workout, onClose, onDelete }: WorkoutDialogProps
       ref={dialogRef}
       onClose={onClose}
       aria-label={workout.name}
-      className="m-auto w-[min(42rem,calc(100vw-2rem))] rounded-2xl border border-border bg-card p-6 text-card-foreground backdrop:bg-black/70"
+      className="m-auto w-[min(42rem,calc(100vw-2rem))] rounded-2xl bg-background p-6 text-foreground backdrop:bg-black/60"
     >
       <h2 className="text-lg font-semibold">{workout.name}</h2>
       <Markdown>{workout.content}</Markdown>

@@ -53,7 +53,7 @@ export function AccountSection({ profile, email }: AccountSectionProps) {
     <form onSubmit={handleSubmit} noValidate>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold">Account</h2>
+          <h2 className="text-2xl font-semibold">Account</h2>
           <p className="text-sm text-muted-foreground">{email}</p>
         </div>
         {draft ? (
@@ -78,7 +78,7 @@ export function AccountSection({ profile, email }: AccountSectionProps) {
         )}
       </div>
 
-      <div className="grid gap-5 rounded-2xl border border-border bg-card p-6 sm:grid-cols-2">
+      <div className="grid gap-6 border-t border-border pt-6 sm:grid-cols-2">
         {draft ? (
           <ProfileFields
             fields={FIELDS}
@@ -89,8 +89,8 @@ export function AccountSection({ profile, email }: AccountSectionProps) {
         ) : (
           FIELDS.map((field) => (
             <div key={field}>
-              <p className="text-xs text-muted-foreground">{fieldLabel(field)}</p>
-              <p className="mt-1 text-sm font-medium">{displayValue(profile, field)}</p>
+              <p className="text-sm text-muted-foreground">{fieldLabel(field)}</p>
+              <p className="mt-1 font-medium">{displayValue(profile, field)}</p>
             </div>
           ))
         )}

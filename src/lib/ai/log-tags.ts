@@ -64,7 +64,7 @@ export function formatLogTags(text: string): string {
     .replace(MEAL_TAG, (_, json) => {
       const meal = parseTag(mealSchema, json);
       if (!meal) return "";
-      return `\n\n📊 **Meal logged:** ${meal.meal_name} — ${meal.calories} kcal | P: ${meal.protein_g}g | C: ${meal.carbs_g}g | F: ${meal.fat_g}g`;
+      return `\n\n📊 **Meal logged:** ${meal.meal_name} — ${meal.calories} kcal, ${meal.protein_g}g protein, ${meal.carbs_g}g carbs, ${meal.fat_g}g fat`;
     })
     .replace(RECORD_TAG, (_, json) => {
       const record = parseTag(recordSchema, json);

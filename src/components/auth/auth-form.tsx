@@ -5,18 +5,14 @@ import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { ArnoLogo } from "@/components/arno-logo";
+import { LoadedBar } from "@/components/loaded-bar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PLATES } from "@/lib/plates";
 import { createClient } from "@/lib/supabase/client";
-import { cn } from "@/lib/utils";
 
 type Mode = "login" | "signup";
-
-const MODES: { id: Mode; label: string }[] = [
-  { id: "login", label: "Sign in" },
-  { id: "signup", label: "Create account" },
-];
 
 const callbackUrl = () => `${window.location.origin}/auth/callback`;
 
@@ -26,6 +22,7 @@ export function AuthForm({ signInFailed }: { signInFailed: boolean }) {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const isSignup = mode === "signup";
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -61,39 +58,39 @@ export function AuthForm({ signInFailed }: { signInFailed: boolean }) {
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        <div className="mb-8 flex flex-col items-center">
-          <ArnoLogo className="mb-4 size-18" />
-          <h1 className="text-3xl font-bold tracking-tight">ARNO</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Your AI fitness coach</p>
-        </div>
-
-        {signInFailed && (
-          <p role="alert" className="mb-4 rounded-lg bg-destructive/15 px-4 py-3 text-sm">
-            That sign-in link did not work or has expired. Please try again.
+    <main className="grid min-h-dvh grid-rows-[auto_1fr] lg:grid-cols-2 lg:grid-rows-1">
+      <section className="flex flex-col justify-between gap-6 overflow-hidden bg-sidebar p-6 lg:gap-12 lg:p-12">
+        <ArnoLogo className="size-10 shrink-0" />
+        <LoadedBar
+          plates={PLATES}
+          shaft={90}
+          className="-ml-6 h-28 self-start sm:h-40 lg:-ml-12 lg:h-auto lg:w-[85%]"
+        />
+        <div>
+          <h1 className="text-3xl leading-tight font-semibold text-balance lg:text-5xl lg:leading-tight">
+            Your coach speaks Darja
+          </h1>
+          <p className="mt-3 max-w-md text-muted-foreground lg:mt-4 lg:text-lg">
+            Arabic, French and English too. Arno plans your workouts, counts your meals and
+            remembers every PR.
           </p>
-        )}
+        </div>
+      </section>
 
-        <div className="rounded-2xl border border-border bg-card p-6">
-          <div className="mb-6 flex rounded-lg bg-muted p-1">
-            {MODES.map(({ id, label }) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={mode === id}
-                onClick={() => setMode(id)}
-                className={cn(
-                  "flex-1 rounded-md py-2 text-sm font-medium transition-colors",
-                  mode === id
-                    ? "bg-background text-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+      <section className="flex justify-center p-6 lg:items-center lg:p-12">
+        <div className="w-full max-w-sm">
+          {signInFailed && (
+            <p
+              role="alert"
+              className="mb-6 rounded-lg bg-destructive px-4 py-3 text-sm text-destructive-foreground"
+            >
+              That sign-in link did not work or has expired. Please try again.
+            </p>
+          )}
+
+          <h2 className="mb-6 text-2xl font-semibold">
+            {isSignup ? "Create your account" : "Sign in"}
+          </h2>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
@@ -115,7 +112,7 @@ export function AuthForm({ signInFailed }: { signInFailed: boolean }) {
                 <Input
                   id="password"
                   type={showPassword ? "text" : "password"}
-                  autoComplete={mode === "login" ? "current-password" : "new-password"}
+                  autoComplete={isSignup ? "new-password" : "current-password"}
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   disabled={isLoading}
@@ -135,16 +132,26 @@ export function AuthForm({ signInFailed }: { signInFailed: boolean }) {
             </div>
             <Button type="submit" size="lg" className="w-full" disabled={isLoading}>
               {isLoading && <Loader2 className="animate-spin" />}
-              {mode === "login" ? "Sign in" : "Create my account"}
+              {isSignup ? "Create account" : "Sign in"}
             </Button>
           </form>
 
-          <p className="my-4 text-center text-xs text-muted-foreground">or</p>
-          <Button variant="outline" size="lg" className="w-full" onClick={handleGoogle}>
+          <Button variant="outline" size="lg" className="mt-3 w-full" onClick={handleGoogle}>
             <GoogleLogo /> Continue with Google
           </Button>
+
+          <p className="mt-6 text-sm text-muted-foreground">
+            {isSignup ? "Already have an account?" : "New to Arno?"}{" "}
+            <button
+              type="button"
+              onClick={() => setMode(isSignup ? "login" : "signup")}
+              className="font-medium text-primary-text underline underline-offset-4"
+            >
+              {isSignup ? "Sign in" : "Create an account"}
+            </button>
+          </p>
         </div>
-      </div>
+      </section>
     </main>
   );
 }

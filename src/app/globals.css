@@ -1,198 +1,164 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:is(.dark *));
-
-/* Dark is the default theme. --primary is overridden by the accent color setting. */
+/*
+ * Bottle green and chalk, with the colors of competition weight plates as accents.
+ * Dark is the default theme; AppearanceEffect sets .light and data-accent on <html>.
+ */
 :root {
   color-scheme: dark;
-  --background: oklch(0.1 0.005 240);
-  --foreground: oklch(0.98 0 0);
-  --card: oklch(0.13 0.005 240);
-  --card-foreground: oklch(0.98 0 0);
-  --popover: oklch(0.13 0.005 240);
-  --popover-foreground: oklch(0.98 0 0);
-  --primary: oklch(0.85 0.2 130);
-  --primary-foreground: oklch(0.1 0.02 130);
-  --secondary: oklch(0.18 0.005 240);
-  --secondary-foreground: oklch(0.98 0 0);
-  --muted: oklch(0.2 0.005 240);
-  --muted-foreground: oklch(0.6 0.01 240);
-  --accent: var(--primary);
-  --accent-foreground: var(--primary-foreground);
-  --destructive: oklch(0.55 0.22 25);
-  --destructive-foreground: oklch(0.98 0 0);
-  --border: oklch(0.25 0.01 240);
-  --input: oklch(0.18 0.005 240);
-  --ring: var(--primary);
-  --radius: 0.75rem;
-  --sidebar: oklch(0.08 0.005 240);
-  --sidebar-foreground: oklch(0.98 0 0);
-  --sidebar-primary: var(--primary);
-  --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: oklch(0.15 0.005 240);
-  --sidebar-accent-foreground: oklch(0.98 0 0);
-  --sidebar-border: oklch(0.2 0.01 240);
-  --sidebar-ring: var(--primary);
+  --background: #12332a;
+  --sidebar: #0d2821;
+  --card: #1a4137;
+  --muted: #235045;
+  --border: #2f5d51;
+  --input: #4d7d70;
+  --foreground: #f3f5ef;
+  --muted-foreground: #aec6bc;
+  --destructive: #d8402f;
+  --destructive-foreground: #ffffff;
+
+  --plate-red: #e5533f;
+  --plate-blue: #5b9bea;
+  --plate-yellow: #f5c33b;
+  --plate-green: #6cc48b;
+  --plate-white: #f3f5ef;
+  --steel: #8fa8a0;
 }
 
 .light {
   color-scheme: light;
-  --background: oklch(0.98 0 0);
-  --foreground: oklch(0.15 0.005 240);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.15 0.005 240);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.15 0.005 240);
-  --primary: oklch(0.55 0.2 130);
-  --primary-foreground: oklch(0.98 0 0);
-  --secondary: oklch(0.95 0.005 240);
-  --secondary-foreground: oklch(0.15 0.005 240);
-  --muted: oklch(0.92 0.005 240);
-  --muted-foreground: oklch(0.45 0.01 240);
-  --accent: var(--primary);
-  --accent-foreground: var(--primary-foreground);
-  --destructive: oklch(0.55 0.22 25);
-  --destructive-foreground: oklch(0.98 0 0);
-  --border: oklch(0.88 0.01 240);
-  --input: oklch(0.92 0.005 240);
-  --ring: var(--primary);
-  --sidebar: oklch(0.96 0.005 240);
-  --sidebar-foreground: oklch(0.15 0.005 240);
-  --sidebar-primary: var(--primary);
-  --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: oklch(0.92 0.005 240);
-  --sidebar-accent-foreground: oklch(0.15 0.005 240);
-  --sidebar-border: oklch(0.88 0.01 240);
-  --sidebar-ring: var(--primary);
+  --background: #f4f7f4;
+  --sidebar: #e6eee9;
+  --card: #ffffff;
+  --muted: #dbe6e0;
+  --border: #c8d7cf;
+  --input: #7f988d;
+  --foreground: #12332a;
+  --muted-foreground: #4b665c;
+  --destructive: #bf3324;
+
+  --plate-red: #cf3f2d;
+  --plate-blue: #2a6cc4;
+  --plate-yellow: #e5ad17;
+  --plate-green: #2f8a55;
+  --plate-white: #ffffff;
+  --steel: #6d867c;
+}
+
+/* --primary fills buttons; --primary-text is the same hue, readable on the background. */
+:root {
+  --primary: #f5c33b;
+  --primary-foreground: #12332a;
+  --primary-text: #f5c33b;
+}
+.light {
+  --primary-text: #7a5200;
+}
+[data-accent="red"] {
+  --primary: #ff8a75;
+  --primary-text: #ff9c8a;
+}
+[data-accent="blue"] {
+  --primary: #8cc4ff;
+  --primary-text: #8cc4ff;
+}
+[data-accent="white"] {
+  --primary: #f3f5ef;
+  --primary-text: #f3f5ef;
+}
+.light:is([data-accent="red"], [data-accent="blue"], [data-accent="white"]) {
+  --primary-foreground: #ffffff;
+}
+.light[data-accent="red"] {
+  --primary: #b83224;
+  --primary-text: #a92c1f;
+}
+.light[data-accent="blue"] {
+  --primary: #205db0;
+  --primary-text: #205db0;
+}
+.light[data-accent="white"] {
+  --primary: #12332a;
+  --primary-text: #12332a;
 }
 
 @theme inline {
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  /* Readex Pro draws Arabic and Latin as one family, so mixed Darja looks right. */
+  --font-sans: "Readex Pro Variable", ui-sans-serif, system-ui, sans-serif;
+
   --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-sidebar: var(--sidebar);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
-  --color-ring: var(--ring);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-text: var(--primary-text);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-ring: var(--primary-text);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    border-color: var(--border);
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
   }
   body {
-    @apply bg-background text-foreground;
+    background: var(--background);
+    color: var(--foreground);
   }
-}
-
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: oklch(0.3 0.01 240);
-  border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: oklch(0.4 0.01 240);
+  button:not(:disabled),
+  summary,
+  select {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--primary-text);
+    outline-offset: 2px;
+  }
 }
 
 .scrollbar-hide {
-  -ms-overflow-style: none;
   scrollbar-width: none;
 }
 
-.scrollbar-hide::-webkit-scrollbar {
-  display: none;
-}
-
-.bg-grid-pattern {
-  background-image:
-    linear-gradient(rgba(163, 230, 53, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(163, 230, 53, 0.03) 1px, transparent 1px);
-  background-size: 50px 50px;
-}
-
-.light .bg-grid-pattern {
-  background-image:
-    linear-gradient(rgba(100, 180, 50, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(100, 180, 50, 0.05) 1px, transparent 1px);
-}
-
-.reduce-motion * {
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Every padding, gap and size utility is a multiple of --spacing. */
 .compact {
-  --radius: 0.5rem;
-}
-
-.compact .p-4 {
-  padding: 0.75rem;
-}
-
-.compact .p-6 {
-  padding: 1rem;
-}
-
-.compact .gap-4 {
-  gap: 0.75rem;
-}
-
-.compact .gap-6 {
-  gap: 1rem;
-}
-
-.compact .space-y-4 > * + * {
-  margin-top: 0.75rem;
-}
-
-.compact .space-y-6 > * + * {
-  margin-top: 1rem;
+  --spacing: 0.215rem;
 }
 
 /* Arno's replies */
 .markdown > * + * {
-  margin-top: 0.5rem;
+  margin-top: 0.75rem;
 }
 
 .markdown :is(h1, h2, h3, h4) {
-  margin-top: 1rem;
-  font-weight: 700;
+  margin-top: 1.25rem;
+  font-size: 1.125rem;
+  font-weight: 600;
 }
 
 .markdown :is(ul, ol) {
@@ -207,8 +173,16 @@
   list-style: decimal;
 }
 
+.markdown li + li {
+  margin-top: 0.25rem;
+}
+
+.markdown strong {
+  font-weight: 600;
+}
+
 .markdown a {
-  color: var(--primary);
+  color: var(--primary-text);
   text-decoration: underline;
 }
 
@@ -216,11 +190,13 @@
   border-radius: 0.25rem;
   background: var(--muted);
   padding: 0.125rem 0.25rem;
-  font-size: 0.75rem;
+  font-size: 0.875em;
 }
 
 .markdown table {
   width: 100%;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .markdown :is(th, td) {
@@ -228,11 +204,12 @@
   text-align: start;
 }
 
-.markdown thead {
-  background: var(--muted);
+.markdown th {
+  font-weight: 500;
+  color: var(--muted-foreground);
   white-space: nowrap;
 }
 
-.markdown tbody tr + tr {
+.markdown tbody tr {
   border-top: 1px solid var(--border);
 }

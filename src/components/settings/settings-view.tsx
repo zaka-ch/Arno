@@ -26,14 +26,14 @@ export function SettingsView({ profile, email }: SettingsViewProps) {
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("account");
 
   return (
-    <div className="mx-auto min-h-dvh max-w-5xl p-4">
+    <div className="mx-auto min-h-dvh max-w-4xl p-4">
       <header className="mb-6 flex items-center gap-3">
         <Button asChild variant="ghost" size="icon">
           <Link href="/chat" aria-label="Back to chat">
             <ArrowLeft />
           </Link>
         </Button>
-        <h1 className="text-xl font-bold">Settings</h1>
+        <h1 className="text-lg font-semibold">Settings</h1>
       </header>
 
       <div className="gap-8 md:flex">
@@ -46,7 +46,7 @@ export function SettingsView({ profile, email }: SettingsViewProps) {
               onClick={() => setTab(id)}
               className={cn(
                 "flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                tab === id ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-card",
+                tab === id ? "bg-muted" : "text-muted-foreground hover:text-foreground",
               )}
             >
               <Icon className="size-4" /> {label}
@@ -55,7 +55,7 @@ export function SettingsView({ profile, email }: SettingsViewProps) {
           <button
             type="button"
             onClick={signOut}
-            className="ml-auto flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-card md:ml-0"
+            className="ml-auto flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground md:ml-0"
           >
             <LogOut className="size-4" /> Sign out
           </button>

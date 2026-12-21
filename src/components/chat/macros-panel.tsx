@@ -6,12 +6,13 @@ import { calculateTargets, type Macros } from "@/lib/macros";
 import type { Profile } from "@/lib/profile";
 import { cn } from "@/lib/utils";
 
-const ROWS: { key: keyof Macros; label: string; unit: string }[] = [
-  { key: "calories", label: "Calories", unit: "kcal" },
-  { key: "protein_g", label: "Protein", unit: "g" },
-  { key: "carbs_g", label: "Carbs", unit: "g" },
-  { key: "fat_g", label: "Fat", unit: "g" },
-];
+const MACROS = [
+  { key: "protein_g", label: "Protein", color: "var(--plate-red)" },
+  { key: "carbs_g", label: "Carbs", color: "var(--plate-yellow)" },
+  { key: "fat_g", label: "Fat", color: "var(--plate-blue)" },
+] as const;
+
+const NOTHING_EATEN: Macros = { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0 };
 
 interface MacrosPanelProps {
   isOpen: boolean;
@@ -27,57 +28,75 @@ export function MacrosPanel({ isOpen, onClose, profile, totals }: MacrosPanelPro
   return (
     <aside
       inert={!isOpen}
-      aria-label="Today's macros"
+      aria-label="Today's food"
       className={cn(
-        "fixed inset-y-0 right-0 z-30 w-80 overflow-y-auto border-l border-sidebar-border bg-sidebar p-4 text-sidebar-foreground transition-transform duration-300",
+        "fixed inset-y-0 right-0 z-30 w-80 max-w-full overflow-y-auto border-l border-border bg-sidebar transition-transform duration-300",
         !isOpen && "translate-x-full",
       )}
     >
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-sm font-semibold">Today&apos;s macros</h2>
-        <Button variant="ghost" size="icon-sm" aria-label="Close macros" onClick={onClose}>
+      <div className="flex h-14 items-center justify-between px-5">
+        <h2 className="font-semibold">Today&apos;s food</h2>
+        <Button variant="ghost" size="icon-sm" aria-label="Close today's food" onClick={onClose}>
           <X />
         </Button>
       </div>
 
-      {targets ? (
-        <>
-          <div className="space-y-3">
-            {ROWS.map(({ key, label, unit }) => {
-              const eaten = Math.round(totals?.[key] ?? 0);
-              const target = targets[key];
-              return (
-                <div key={key} className="rounded-xl border border-border bg-card p-4">
-                  <div className="mb-2 flex justify-between text-sm">
-                    <span className="font-medium">{label}</span>
-                    <span>
-                      <strong>{eaten}</strong> / {target} {unit}
-                    </span>
-                  </div>
-                  <progress
-                    aria-label={label}
-                    value={Math.min(eaten, target)}
-                    max={target}
-                    className="block h-2 w-full appearance-none overflow-hidden rounded-full bg-muted [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-primary"
-                  />
-                </div>
-              );
-            })}
-          </div>
-          <p className="mt-4 text-xs text-muted-foreground">
-            Targets are an estimate for {profile.current_weight} kg, {profile.height} cm and{" "}
-            {profile.age} years (Mifflin-St Jeor, moderate activity).
+      <div className="px-5 py-4">
+        {targets ? (
+          <Progress eaten={totals ?? NOTHING_EATEN} targets={targets} />
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Add your age in{" "}
+            <Link href="/settings" className="text-primary-text underline">
+              Settings
+            </Link>{" "}
+            to see your daily targets.
           </p>
-        </>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          Add your age in{" "}
-          <Link href="/settings" className="text-primary underline">
-            Settings
-          </Link>{" "}
-          to see your daily targets.
-        </p>
-      )}
+        )}
+      </div>
     </aside>
+  );
+}
+
+function Progress({ eaten, targets }: { eaten: Macros; targets: Macros }) {
+  const caloriesLeft = targets.calories - eaten.calories;
+
+  return (
+    <>
+      <p className="text-4xl font-semibold tabular-nums">
+        {Math.abs(caloriesLeft).toLocaleString("en")}
+      </p>
+      <p className="mt-1 text-sm text-muted-foreground">
+        kcal {caloriesLeft >= 0 ? "left" : "over"}, {eaten.calories.toLocaleString("en")} eaten of{" "}
+        {targets.calories.toLocaleString("en")}
+      </p>
+
+      <dl className="mt-8 space-y-5">
+        {MACROS.map(({ key, label, color }) => (
+          <div key={key}>
+            <div className="flex justify-between text-sm">
+              <dt>{label}</dt>
+              <dd className="text-muted-foreground tabular-nums">
+                <span className="font-medium text-foreground">{Math.round(eaten[key])}</span> of{" "}
+                {targets[key]} g
+              </dd>
+            </div>
+            <div aria-hidden className="mt-2 h-2.5 overflow-hidden rounded-xs bg-muted">
+              <div
+                className="h-full transition-[width] duration-500"
+                style={{
+                  background: color,
+                  width: `${Math.min((eaten[key] / targets[key]) * 100, 100)}%`,
+                }}
+              />
+            </div>
+          </div>
+        ))}
+      </dl>
+
+      <p className="mt-8 text-xs text-muted-foreground">
+        Tell Arno what you ate and it counts here. Targets are estimates from your profile.
+      </p>
+    </>
   );
 }

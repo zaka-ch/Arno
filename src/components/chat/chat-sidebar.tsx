@@ -14,10 +14,12 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
 import { ArnoLogo } from "@/components/arno-logo";
+import { LoadedBar } from "@/components/loaded-bar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { groupByDate, type Conversation } from "@/lib/conversations";
 import type { PersonalRecord, SavedWorkout } from "@/lib/data";
+import { isBarbellLift, platesPerSide } from "@/lib/plates";
 import { signOut } from "@/lib/sign-out";
 import { cn } from "@/lib/utils";
 
@@ -58,18 +60,16 @@ export function ChatSidebar({
 
   return (
     <>
-      {isOpen && (
-        <div className="fixed inset-0 z-20 bg-background/60 lg:hidden" onClick={onClose} />
-      )}
+      {isOpen && <div className="fixed inset-0 z-20 bg-black/50 lg:hidden" onClick={onClose} />}
 
       <aside
         inert={!isOpen}
         className={cn(
-          "fixed inset-y-0 left-0 z-30 flex w-72 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-transform duration-300",
+          "fixed inset-y-0 left-0 z-30 flex w-72 flex-col border-r border-border bg-sidebar transition-transform duration-300",
           !isOpen && "-translate-x-full",
         )}
       >
-        <div className="flex h-14 shrink-0 items-center justify-between border-b border-sidebar-border px-4">
+        <div className="flex h-14 shrink-0 items-center justify-between px-4">
           <ArnoLogo className="size-8" />
           <Button variant="ghost" size="icon-sm" aria-label="Close sidebar" onClick={onClose}>
             <X />
@@ -106,26 +106,36 @@ export function ChatSidebar({
               key={workout.id}
               type="button"
               onClick={() => setOpenWorkout(workout)}
-              className="block w-full truncate rounded-md px-2 py-1.5 text-left hover:bg-sidebar-accent"
+              className="block w-full truncate rounded-md px-2 py-1.5 text-left hover:bg-muted"
             >
               {workout.name}
             </button>
           ))}
         </SidebarSection>
 
-        <SidebarSection icon={Trophy} title="My PRs" empty="No PRs yet. Tell Arno about a lift!">
+        <SidebarSection
+          defaultOpen
+          icon={Trophy}
+          title="My PRs"
+          empty="No PRs yet. Tell Arno about a lift!"
+        >
           {records.map(({ id, exercise, weight_kg, reps }) => (
-            <div key={id} className="flex justify-between gap-2 px-2 py-1.5">
-              <span className="truncate capitalize">{exercise}</span>
-              <span className="shrink-0 font-bold text-primary">
-                {weight_kg} kg{reps ? ` ×${reps}` : ""}
-              </span>
+            <div key={id} className="flex items-center gap-3 px-2 py-2">
+              <div className="min-w-0 flex-1">
+                <p className="truncate first-letter:uppercase">{exercise}</p>
+                <p className="text-muted-foreground tabular-nums">
+                  {weight_kg} kg{reps ? ` × ${reps}` : ""}
+                </p>
+              </div>
+              {isBarbellLift(exercise) && (
+                <LoadedBar plates={platesPerSide(weight_kg)} className="h-10" />
+              )}
             </div>
           ))}
         </SidebarSection>
 
-        <div className="flex items-center gap-2 border-t border-sidebar-border p-3">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
+        <div className="flex items-center gap-2 border-t border-border p-3">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold">
             {name.charAt(0).toUpperCase()}
           </div>
           <div className="min-w-0 flex-1 text-xs">
@@ -176,14 +186,14 @@ function ConversationList({ conversations, activeId, disabled, onSelect }: Conve
   }
   if (conversations.length === 0) {
     return (
-      <p className="py-10 text-center text-xs text-muted-foreground">
-        No conversations yet. Start chatting to begin!
+      <p className="px-3 py-2 text-sm text-muted-foreground">
+        Your conversations will be listed here.
       </p>
     );
   }
   return groupByDate(conversations).map(([label, group]) => (
     <section key={label} className="mb-2">
-      <h2 className="px-3 py-1 text-xs font-semibold text-muted-foreground">{label}</h2>
+      <h2 className="px-3 py-1 text-xs text-muted-foreground">{label}</h2>
       {group.map(({ id, title }) => (
         <button
           key={id}
@@ -193,8 +203,8 @@ function ConversationList({ conversations, activeId, disabled, onSelect }: Conve
           aria-current={id === activeId ? "true" : undefined}
           onClick={() => onSelect(id)}
           className={cn(
-            "block w-full truncate rounded-lg px-3 py-2 text-start text-xs font-medium transition-colors hover:bg-sidebar-accent disabled:opacity-60",
-            id === activeId && "bg-sidebar-accent text-primary",
+            "block w-full truncate rounded-lg px-3 py-2 text-start text-sm transition-colors hover:bg-muted disabled:opacity-60",
+            id === activeId ? "bg-muted font-medium" : "text-muted-foreground",
           )}
         >
           {title}
@@ -208,22 +218,23 @@ interface SidebarSectionProps {
   icon: LucideIcon;
   title: string;
   empty: string;
+  defaultOpen?: boolean;
   children: ReactNode[];
 }
 
-function SidebarSection({ icon: Icon, title, empty, children }: SidebarSectionProps) {
+function SidebarSection({ icon: Icon, title, empty, defaultOpen, children }: SidebarSectionProps) {
   return (
-    <details className="group border-t border-sidebar-border px-3 py-2 text-xs">
-      <summary className="flex cursor-pointer list-none items-center gap-1.5 py-1.5 font-semibold text-muted-foreground hover:text-sidebar-foreground">
-        <Icon className="size-3.5 text-primary" />
+    <details open={defaultOpen} className="group border-t border-border px-3 py-2 text-sm">
+      <summary className="flex cursor-pointer list-none items-center gap-2 py-1.5 font-medium hover:text-foreground">
+        <Icon className="size-4 text-muted-foreground" />
         {title}
-        <ChevronDown className="ml-auto size-3 transition-transform group-open:rotate-180" />
+        <ChevronDown className="ml-auto size-4 transition-transform group-open:rotate-180" />
       </summary>
-      <div className="max-h-40 overflow-y-auto">
+      <div className="max-h-52 overflow-y-auto">
         {children.length > 0 ? (
           children
         ) : (
-          <p className="py-2 text-center text-muted-foreground">{empty}</p>
+          <p className="px-2 py-2 text-muted-foreground">{empty}</p>
         )}
       </div>
     </details>

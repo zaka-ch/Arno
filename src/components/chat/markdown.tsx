@@ -14,14 +14,14 @@ const PLUGINS = [remarkGfm];
 
 export const Markdown = memo(function Markdown({ children: text, onSaveTable }: MarkdownProps) {
   return (
-    <div dir="auto" className="markdown text-sm">
+    <div dir="auto" className="markdown leading-relaxed">
       <ReactMarkdown
         remarkPlugins={PLUGINS}
         components={{
           table({ node, children }) {
             const source = text.slice(node?.position?.start.offset, node?.position?.end.offset);
             return (
-              <div className="my-4 overflow-hidden rounded-xl border border-border">
+              <div className="my-5 overflow-hidden rounded-lg bg-card">
                 <div className="overflow-x-auto">
                   <table>{children}</table>
                 </div>

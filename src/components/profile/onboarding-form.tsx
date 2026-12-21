@@ -46,13 +46,11 @@ export function OnboardingForm({ profile }: { profile: Profile | null }) {
 
   return (
     <div className="w-full max-w-lg">
-      <div className="mb-8 flex flex-col items-center text-center">
-        <ArnoLogo className="mb-4 size-14" />
-        <h1 className="text-2xl font-bold tracking-tight">Welcome to Arno</h1>
-        <p className="mt-1 max-w-xs text-sm text-muted-foreground">
-          A few quick questions so Arno can personalise your coaching.
-        </p>
-      </div>
+      <ArnoLogo className="size-10" />
+      <h1 className="mt-6 text-3xl font-semibold">Tell Arno about you</h1>
+      <p className="mt-2 mb-8 text-muted-foreground">
+        Your plans and calorie targets are worked out from these answers.
+      </p>
 
       <ol className="mb-8 flex gap-2">
         {STEPS.map(({ title }, index) => (
@@ -60,9 +58,9 @@ export function OnboardingForm({ profile }: { profile: Profile | null }) {
             key={title}
             aria-current={index === step ? "step" : undefined}
             className={cn(
-              "flex-1 border-t-4 pt-1 text-center text-xs font-medium",
-              index <= step ? "border-primary" : "border-border",
-              index === step ? "text-primary" : "text-muted-foreground",
+              "flex-1 border-t-4 pt-2 text-sm",
+              index <= step ? "border-primary" : "border-muted",
+              index === step ? "font-medium" : "text-muted-foreground",
             )}
           >
             {title}
@@ -70,22 +68,19 @@ export function OnboardingForm({ profile }: { profile: Profile | null }) {
         ))}
       </ol>
 
-      <form
-        onSubmit={handleSubmit}
-        noValidate
-        className="space-y-5 rounded-2xl border border-border bg-card p-6"
-      >
+      <form onSubmit={handleSubmit} noValidate className="space-y-5">
         <ProfileFields
           fields={STEPS[step].fields}
           draft={draft}
           disabled={isSaving}
           onChange={(field, value) => setDraft({ ...draft, [field]: value })}
         />
-        <div className="flex gap-3 pt-2">
+        <div className="flex gap-3 pt-4">
           {step > 0 && (
             <Button
               type="button"
               variant="outline"
+              size="lg"
               className="flex-1"
               disabled={isSaving}
               onClick={() => setStep(step - 1)}
@@ -93,12 +88,12 @@ export function OnboardingForm({ profile }: { profile: Profile | null }) {
               <ChevronLeft /> Back
             </Button>
           )}
-          <Button type="submit" className="flex-1" disabled={isSaving}>
+          <Button type="submit" size="lg" className="flex-1" disabled={isSaving}>
             {isLastStep ? (
               isSaving ? (
                 "Saving…"
               ) : (
-                "Start training 💪"
+                "Start training"
               )
             ) : (
               <>

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 export type Theme = "light" | "dark" | "system";
-export type AccentColor = "lime" | "cyan" | "orange" | "pink" | "violet";
+export type AccentColor = "yellow" | "red" | "blue" | "white";
 export type FontSize = "small" | "medium" | "large";
 
 export interface Appearance {
@@ -16,19 +16,14 @@ const STORAGE_KEY = "arno-settings";
 
 const DEFAULTS: Appearance = {
   theme: "dark",
-  accentColor: "lime",
+  accentColor: "yellow",
   fontSize: "medium",
   reducedMotion: false,
   compactMode: false,
 };
 
-export const ACCENT_COLORS: Record<AccentColor, { primary: string; foreground: string }> = {
-  lime: { primary: "oklch(0.85 0.2 130)", foreground: "oklch(0.1 0.02 130)" },
-  cyan: { primary: "oklch(0.78 0.15 200)", foreground: "oklch(0.1 0.02 200)" },
-  orange: { primary: "oklch(0.75 0.18 50)", foreground: "oklch(0.1 0.02 50)" },
-  pink: { primary: "oklch(0.72 0.2 350)", foreground: "oklch(0.1 0.02 350)" },
-  violet: { primary: "oklch(0.7 0.2 290)", foreground: "oklch(0.98 0 0)" },
-};
+/** Named after the plate colors; globals.css defines the shades. */
+export const ACCENT_COLORS: AccentColor[] = ["yellow", "red", "blue", "white"];
 
 export const FONT_SIZES: Record<FontSize, string> = {
   small: "14px",
@@ -44,7 +39,10 @@ function read(): Appearance {
   if (!current) {
     try {
       const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
-      current = { ...DEFAULTS, ...stored.appearance };
+      const saved: Appearance = { ...DEFAULTS, ...stored.appearance };
+      // Older versions offered other accent colors.
+      if (!ACCENT_COLORS.includes(saved.accentColor)) saved.accentColor = DEFAULTS.accentColor;
+      current = saved;
     } catch {
       current = DEFAULTS;
     }

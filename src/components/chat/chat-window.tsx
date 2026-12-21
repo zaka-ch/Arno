@@ -1,6 +1,6 @@
 "use client";
 
-import { Menu, PanelRight } from "lucide-react";
+import { Menu, Utensils } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -61,7 +61,7 @@ export function ChatWindow({ profile, email }: ChatWindowProps) {
 
   async function handleSaveWorkout(content: string) {
     const date = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-    if (await saveWorkout(`Workout · ${date}`, content)) {
+    if (await saveWorkout(`Workout, ${date}`, content)) {
       toast.success("Saved to My workouts.");
       refresh();
     } else {
@@ -98,7 +98,7 @@ export function ChatWindow({ profile, email }: ChatWindowProps) {
           macrosOpen && "lg:mr-80",
         )}
       >
-        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4">
+        <header className="flex h-14 shrink-0 items-center gap-3 px-4">
           {!sidebarOpen && (
             <Button
               variant="ghost"
@@ -109,22 +109,23 @@ export function ChatWindow({ profile, email }: ChatWindowProps) {
               <Menu />
             </Button>
           )}
-          <h1 className="text-sm font-medium">Chat with Arno</h1>
+          <h1 className="font-semibold">Arno</h1>
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label="Macro targets"
+            aria-label="Today's food"
             aria-expanded={macrosOpen}
-            className={cn("ml-auto", macrosOpen && "text-primary")}
+            className={cn("ml-auto", macrosOpen && "bg-muted")}
             onClick={() => setMacrosOpen(!macrosOpen)}
           >
-            <PanelRight />
+            <Utensils />
           </Button>
         </header>
 
-        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto bg-grid-pattern">
-          <div className="mx-auto max-w-3xl px-4 py-8">
+        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto h-full max-w-3xl px-4 pt-8">
             <MessageList
+              firstName={profile.full_name?.split(" ")[0] ?? ""}
               messages={chat.messages}
               isReplying={chat.isReplying}
               onSuggestion={chat.send}
@@ -133,7 +134,11 @@ export function ChatWindow({ profile, email }: ChatWindowProps) {
           </div>
         </div>
 
-        <ChatInput onSend={chat.send} disabled={chat.isReplying} />
+        <ChatInput
+          onSend={chat.send}
+          disabled={chat.isReplying}
+          showQuickActions={chat.messages.length > 0}
+        />
       </main>
 
       <MacrosPanel
