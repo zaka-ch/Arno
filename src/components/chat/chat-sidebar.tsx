@@ -1,453 +1,248 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
 import {
-  MessageSquarePlus, X, MessagesSquare, ChevronRight,
-  Trophy, ChevronDown, ChevronUp, Settings, LogOut,
+  ChevronDown,
+  Dumbbell,
+  LogOut,
+  MessageSquarePlus,
+  Settings,
+  Trophy,
+  X,
+  type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
+import { useState, type ReactNode } from "react";
+
+import type { EntryKind } from "@/app/actions/training";
+import { ArnoLogo } from "@/components/arno-logo";
+import { LoadedBar } from "@/components/loaded-bar";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { groupByDate, type Conversation } from "@/lib/conversations";
+import type { PersonalRecord, SavedWorkout } from "@/lib/data";
+import { isBarbellLift, platesPerSide } from "@/lib/plates";
+import { signOut } from "@/lib/sign-out";
 import { cn } from "@/lib/utils";
-import { Button } from "@/v0-ui/button";
-import { createClient } from "@/lib/supabase/client";
-import { getPersonalRecords, type PersonalRecord } from "@/app/actions/personal-records";
 
-
-// ─── Types ─────────────────────────────────────────────────────────────────────
-
-interface Session {
-  id: string;
-  title: string;
-  firstCreatedAt: string;
-  latestTs: number;
-  dateGroup: DateGroup;
-}
-
-interface UserInfo {
-  full_name: string | null;
-  email: string | null;
-  initials: string;
-}
+import { DeleteButton } from "./delete-button";
+import { WorkoutDialog } from "./workout-dialog";
 
 interface ChatSidebarProps {
   isOpen: boolean;
-  onToggle: () => void;
+  onClose: () => void;
+  name: string;
+  email: string;
+  /** Null while loading. */
+  conversations: Conversation[] | null;
+  activeConversationId: string;
+  /** Blocks switching conversations while Arno is replying. */
+  disabled: boolean;
   onNewChat: () => void;
-  activeConversationId: string | null;
-  onSelectConversation: (conversationId: string) => void;
+  onSelectConversation: (id: string) => void;
+  records: PersonalRecord[];
+  workouts: SavedWorkout[];
+  onDelete: (kind: EntryKind, id: string) => void;
 }
-
-// ─── Skeleton ──────────────────────────────────────────────────────────────────
-
-function SessionSkeleton() {
-  return (
-    <div className="space-y-1 px-1">
-      {[80, 65, 72, 55, 68].map((w, i) => (
-        <div key={i} className="rounded-lg px-3 py-2.5 space-y-1.5">
-          <div
-            className="h-2.5 rounded-full bg-sidebar-accent/60 animate-pulse"
-            style={{ width: `${w}%` }}
-          />
-          <div className="h-2 rounded-full bg-sidebar-accent/40 animate-pulse w-16" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-// ─── Helpers ───────────────────────────────────────────────────────────────────
-
-type DateGroup = "Today" | "Yesterday" | "This Week" | "Older";
-
-function getDateGroup(ts: number): DateGroup {
-  const now = new Date();
-  const diffDays = Math.floor((now.getTime() - ts) / (1000 * 60 * 60 * 24));
-  if (diffDays === 0) return "Today";
-  if (diffDays === 1) return "Yesterday";
-  if (diffDays <= 7) return "This Week";
-  return "Older";
-}
-
-function relativeDate(isoDate: string): string {
-  const date = new Date(isoDate);
-  const now = new Date();
-  const diffDays = Math.floor(
-    (now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24)
-  );
-  if (diffDays === 0) return "Today";
-  if (diffDays === 1) return "Yesterday";
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-}
-
-function getInitials(name: string | null, email: string | null): string {
-  if (name && name.trim()) {
-    return name.trim().split(/\s+/).map((w) => w[0]).join("").toUpperCase().slice(0, 2);
-  }
-  if (email) return email[0].toUpperCase();
-  return "U";
-}
-
-// ─── Component ─────────────────────────────────────────────────────────────────
 
 export function ChatSidebar({
   isOpen,
-  onToggle,
-  onNewChat,
+  onClose,
+  name,
+  email,
+  conversations,
   activeConversationId,
+  disabled,
+  onNewChat,
   onSelectConversation,
+  records,
+  workouts,
+  onDelete,
 }: ChatSidebarProps) {
-  const [sessions, setSessions] = useState<Session[]>([]);
-  const [prs, setPrs] = useState<PersonalRecord[]>([]);
-  const [loadingSessions, setLoadingSessions] = useState(true);
-  const [prsOpen, setPrsOpen] = useState(false);
-  const [userInfo, setUserInfo] = useState<UserInfo | null>(null);
+  const [openWorkout, setOpenWorkout] = useState<SavedWorkout | null>(null);
 
-  // ── Fetch user info ────────────────────────────────────────────────────────
-  useEffect(() => {
-    const supabase = createClient();
-    supabase.auth.getUser().then(({ data: { user } }: { data: { user: import("@supabase/supabase-js").User | null } }) => {
-      if (!user) return;
-      const email = user.email ?? null;
-      // Also fetch full_name from profiles
-      supabase
-        .from("profiles")
-        .select("full_name")
-        .eq("id", user.id)
-        .single()
-        .then(({ data: profile }: { data: { full_name: string | null } | null }) => {
-          const name = profile?.full_name ?? null;
-          setUserInfo({
-            full_name: name,
-            email,
-            initials: getInitials(name, email),
-          });
-        });
-    });
-  }, []);
-
-  // ── Fetch conversation list ────────────────────────────────────────────────
-  const fetchSessions = useCallback(async () => {
-    const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      setLoadingSessions(false);
-      return;
-    }
-
-    // Fetch ALL messages for the user, oldest first, so we can group by conversation_id
-    const { data, error } = await supabase
-      .from("chat_messages")
-      .select("id, conversation_id, content, created_at, role")
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: true });
-
-    if (error) {
-      console.error("[Sidebar] fetchSessions error:", error.message);
-      setLoadingSessions(false);
-      return;
-    }
-
-    if (data && data.length > 0) {
-      // Group by conversation_id (fallback to row id for messages without one)
-      const map = new Map<string, { firstContent: string; firstCreatedAt: string; latestTs: number }>();
-      for (const row of data) {
-        const key: string = (row.conversation_id as string | null) ?? (row.id as string);
-        const ts = new Date(row.created_at as string).getTime();
-        if (!map.has(key)) {
-          // First row for this key = oldest = conversation title
-          map.set(key, {
-            firstContent: row.content as string,
-            firstCreatedAt: row.created_at as string,
-            latestTs: ts,
-          });
-        } else {
-          map.get(key)!.latestTs = ts;
-        }
-      }
-
-      const built: Session[] = [];
-      for (const [cid, info] of map) {
-        const latestTs = info.latestTs;
-        built.push({
-          id: cid,
-          title: info.firstContent.length > 40
-            ? info.firstContent.slice(0, 40) + "\u2026"
-            : info.firstContent,
-          firstCreatedAt: info.firstCreatedAt,
-          latestTs,
-          dateGroup: getDateGroup(latestTs),
-        });
-      }
-
-      setSessions(built.sort((a, b) => b.latestTs - a.latestTs).slice(0, 30));
-    } else {
-      setSessions([]);
-    }
-
-    setLoadingSessions(false);
-  }, []);
-
-  useEffect(() => {
-    fetchSessions();
-  }, [fetchSessions]);
-
-  // ── Fetch PRs (lazy — only when section is opened) ────────────────────────
-  const fetchPrs = useCallback(async () => {
-    try {
-      const data = await getPersonalRecords();
-      setPrs(data);
-    } catch {
-      setPrs([]);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (prsOpen) fetchPrs();
-  }, [prsOpen, fetchPrs]);
-
-  // ── Realtime refresh ──────────────────────────────────────────────────────
-  // BUG 1 FIX: use a closure variable so the useEffect cleanup can call
-  // supabase.removeChannel(). The previous pattern returned the cleanup from
-  // inside .then() — that return value is ignored by React.
-  useEffect(() => {
-    const supabase = createClient();
-    let channelRef: ReturnType<typeof supabase.channel> | null = null;
-    let mounted = true;
-
-    supabase.auth
-      .getUser()
-      .then(({ data: { user } }: { data: { user: import("@supabase/supabase-js").User | null } }) => {
-        if (!user || !mounted) return;
-        channelRef = supabase
-          .channel("sidebar_realtime")
-          .on(
-            "postgres_changes",
-            { event: "INSERT", schema: "public", table: "chat_messages", filter: `user_id=eq.${user.id}` },
-            () => fetchSessions()
-          )
-          .on(
-            "postgres_changes",
-            { event: "INSERT", schema: "public", table: "personal_records", filter: `user_id=eq.${user.id}` },
-            () => { if (prsOpen) fetchPrs(); }
-          )
-          .subscribe();
-      });
-
-    return () => {
-      mounted = false;
-      if (channelRef) {
-        supabase.removeChannel(channelRef);
-        channelRef = null;
-      }
-    };
-  }, [fetchSessions, fetchPrs, prsOpen]);
-
-  // ── Sign out ──────────────────────────────────────────────────────────────
-  // BUG 3 FIX: use window.location.href for a full page reload so the browser
-  // re-fetches /account with cleared session cookies. router.push() is
-  // insufficient because Next.js client-side navigation can keep stale state.
-  const handleSignOut = async () => {
-    const supabase = createClient();
-    await supabase.auth.signOut();
-    window.location.href = "/account";
-  };
-
-  // ── Render ────────────────────────────────────────────────────────────────
   return (
     <>
-      {/* Mobile overlay */}
-      {isOpen && (
-        <div
-          className="fixed inset-0 z-20 bg-background/60 backdrop-blur-sm lg:hidden"
-          onClick={onToggle}
-        />
-      )}
+      {isOpen && <div className="fixed inset-0 z-20 bg-black/50 lg:hidden" onClick={onClose} />}
 
       <aside
+        inert={!isOpen}
         className={cn(
-          "fixed left-0 top-0 z-30 flex h-full w-72 flex-col border-r border-border bg-sidebar transition-transform duration-300",
-          isOpen ? "translate-x-0" : "-translate-x-full"
+          "fixed inset-y-0 left-0 z-30 flex w-72 flex-col border-r border-border bg-sidebar transition-transform duration-300",
+          !isOpen && "-translate-x-full",
         )}
       >
-        {/* ── Header ─────────────────────────────────────────────────────── */}
-        <div className="flex h-14 items-center justify-between border-b border-sidebar-border px-4">
-          <div className="flex items-center gap-2">
-            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 300 300">
-              <rect width="300" height="300" rx="67" fill="white"/>
-              <path d="M150 75 L210 225 L188 225 L176 190 L124 190 L112 225 L90 225 Z" fill="#0f0f0f"/>
-            </svg>
-          </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7 text-muted-foreground hover:text-foreground"
-            onClick={onToggle}
-          >
-            <X className="h-4 w-4" />
+        <div className="flex h-14 shrink-0 items-center justify-between px-4">
+          <ArnoLogo className="size-8" />
+          <Button variant="ghost" size="icon-sm" aria-label="Close sidebar" onClick={onClose}>
+            <X />
           </Button>
         </div>
 
-        {/* ── New Chat button ─────────────────────────────────────────────── */}
-        <div className="px-3 pt-3 pb-2">
+        <div className="p-3">
           <Button
             variant="outline"
-            className="w-full justify-start gap-2 border-sidebar-border bg-sidebar-accent/30 text-sidebar-foreground hover:bg-sidebar-accent"
+            className="w-full justify-start"
+            disabled={disabled}
             onClick={onNewChat}
           >
-            <MessageSquarePlus className="h-4 w-4" />
-            New Chat
+            <MessageSquarePlus /> New chat
           </Button>
         </div>
 
-        {/* ── Conversation list (scrollable) ─────────────────────────────── */}
-        <div className="flex-1 overflow-y-auto px-2 py-1">
-          {loadingSessions ? (
-            <SessionSkeleton />
-          ) : sessions.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-10 text-center">
-              <MessagesSquare className="h-7 w-7 text-muted-foreground/30 mb-2" />
-              <p className="text-xs text-muted-foreground">
-                No conversations yet.
-                <br />
-                Start chatting to begin!
-              </p>
-            </div>
-          ) : (
-            (() => {
-              const GROUP_ORDER: DateGroup[] = ["Today", "Yesterday", "This Week", "Older"];
-              const grouped = new Map<DateGroup, Session[]>();
-              for (const g of GROUP_ORDER) grouped.set(g, []);
-              for (const s of sessions) grouped.get(s.dateGroup)!.push(s);
+        <nav aria-label="Conversations" className="min-h-0 flex-1 overflow-y-auto px-2">
+          <ConversationList
+            conversations={conversations}
+            activeId={activeConversationId}
+            disabled={disabled}
+            onSelect={onSelectConversation}
+          />
+        </nav>
 
-              return GROUP_ORDER.filter((g) => grouped.get(g)!.length > 0).map((group) => (
-                <div key={group} className="mb-2">
-                  <p className="px-2 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
-                    {group}
-                  </p>
-                  {grouped.get(group)!.map((session) => {
-                    const isActive = session.id === activeConversationId;
-                    return (
-                      <button
-                        key={session.id}
-                        onClick={() => onSelectConversation(session.id)}
-                        className={cn(
-                          "w-full text-left rounded-lg px-3 py-2 transition-all duration-150 group",
-                          "hover:bg-sidebar-accent",
-                          isActive
-                            ? "bg-sidebar-accent border border-primary/25"
-                            : "border border-transparent"
-                        )}
-                      >
-                        <p
-                          className={cn(
-                            "text-xs font-medium leading-snug line-clamp-2",
-                            isActive ? "text-sidebar-primary" : "text-sidebar-foreground"
-                          )}
-                        >
-                          {session.title}
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
-              ));
-            })()
-          )}
-        </div>
+        <SidebarSection
+          icon={Dumbbell}
+          title="My workouts"
+          empty="Save a workout table from the chat to find it here."
+        >
+          {workouts.map((workout) => (
+            <button
+              key={workout.id}
+              type="button"
+              onClick={() => setOpenWorkout(workout)}
+              className="block w-full truncate rounded-md px-2 py-1.5 text-left hover:bg-muted"
+            >
+              {workout.name}
+            </button>
+          ))}
+        </SidebarSection>
 
-        {/* ── Personal Records (collapsible) ────────────────────────────── */}
-        <div className="border-t border-sidebar-border px-3 py-2">
-          <button
-            className="w-full flex items-center justify-between py-1.5 text-xs font-semibold text-muted-foreground hover:text-sidebar-foreground transition-colors"
-            onClick={() => setPrsOpen(!prsOpen)}
-          >
-            <span className="flex items-center gap-1.5">
-              <Trophy className="h-3.5 w-3.5 text-primary" />
-              My PRs
-            </span>
-            {prsOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-          </button>
-
-          {prsOpen && (
-            <div className="mt-1 space-y-0.5 pb-1 max-h-40 overflow-y-auto">
-              {prs.length === 0 ? (
-                <p className="text-xs text-muted-foreground py-2 text-center">
-                  No PRs yet. Tell ARNO about a lift!
+        <SidebarSection
+          defaultOpen
+          icon={Trophy}
+          title="My PRs"
+          empty="No PRs yet. Tell Arno about a lift!"
+        >
+          {records.map(({ id, exercise, weight_kg, reps }) => (
+            <div key={id} className="flex items-center gap-2 py-2 pl-2">
+              <div className="min-w-0 flex-1">
+                <p className="truncate first-letter:uppercase">{exercise}</p>
+                <p className="text-muted-foreground tabular-nums">
+                  {weight_kg} kg{reps ? ` × ${reps}` : ""}
                 </p>
-              ) : (
-                prs.map((pr) => (
-                  <div
-                    key={pr.id}
-                    className="flex items-center justify-between rounded-md px-2 py-1.5 hover:bg-sidebar-accent"
-                  >
-                    <span className="text-xs font-medium text-sidebar-foreground capitalize truncate max-w-[130px]">
-                      {pr.exercise}
-                    </span>
-                    <div className="text-right shrink-0">
-                      <span className="text-xs font-bold text-primary">{pr.weight_kg} kg</span>
-                      {pr.reps && (
-                        <span className="text-[10px] text-muted-foreground ml-1">×{pr.reps}</span>
-                      )}
-                    </div>
-                  </div>
-                ))
+              </div>
+              {isBarbellLift(exercise) && (
+                <LoadedBar plates={platesPerSide(weight_kg)} className="h-10" />
               )}
+              <DeleteButton
+                label={`Delete PR: ${exercise}`}
+                onClick={() => onDelete("record", id)}
+              />
             </div>
-          )}
-        </div>
+          ))}
+        </SidebarSection>
 
-        {/* ── User card (fixed bottom) ───────────────────────────────────── */}
-        <div className="border-t border-sidebar-border p-3">
-          {userInfo ? (
-            <div className="flex items-center gap-3">
-              {/* Avatar / initials */}
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm font-bold">
-                {userInfo.initials}
-              </div>
-
-              {/* Name + email */}
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold text-sidebar-foreground truncate">
-                  {userInfo.full_name ?? "User"}
-                </p>
-                <p className="text-[10px] text-muted-foreground truncate">
-                  {userInfo.email ?? ""}
-                </p>
-              </div>
-
-              {/* Settings button */}
-              <Link href="/settings" title="Settings">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 text-muted-foreground hover:text-foreground shrink-0"
-                >
-                  <Settings className="h-4 w-4" />
-                </Button>
-              </Link>
-
-              {/* Sign out button */}
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 text-muted-foreground hover:text-destructive shrink-0"
-                title="Sign out"
-                onClick={() => void handleSignOut()}
-              >
-                <LogOut className="h-4 w-4" />
-              </Button>
-            </div>
-          ) : (
-            /* Loading skeleton for user card */
-            <div className="flex items-center gap-3">
-              <div className="h-9 w-9 rounded-full bg-sidebar-accent/60 animate-pulse shrink-0" />
-              <div className="flex-1 space-y-1.5">
-                <div className="h-2.5 w-24 rounded-full bg-sidebar-accent/60 animate-pulse" />
-                <div className="h-2 w-32 rounded-full bg-sidebar-accent/40 animate-pulse" />
-              </div>
-            </div>
-          )}
+        <div className="flex items-center gap-2 border-t border-border p-3">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold">
+            {name.charAt(0).toUpperCase()}
+          </div>
+          <div className="min-w-0 flex-1 text-xs">
+            <p className="truncate font-semibold">{name}</p>
+            <p className="truncate text-muted-foreground">{email}</p>
+          </div>
+          <Button asChild variant="ghost" size="icon-sm">
+            <Link href="/settings" aria-label="Settings">
+              <Settings />
+            </Link>
+          </Button>
+          <Button variant="ghost" size="icon-sm" aria-label="Sign out" onClick={signOut}>
+            <LogOut />
+          </Button>
         </div>
       </aside>
+
+      {openWorkout && (
+        <WorkoutDialog
+          workout={openWorkout}
+          onClose={() => setOpenWorkout(null)}
+          onDelete={() => {
+            onDelete("workout", openWorkout.id);
+            setOpenWorkout(null);
+          }}
+        />
+      )}
     </>
+  );
+}
+
+interface ConversationListProps {
+  conversations: Conversation[] | null;
+  activeId: string;
+  disabled: boolean;
+  onSelect: (id: string) => void;
+}
+
+function ConversationList({ conversations, activeId, disabled, onSelect }: ConversationListProps) {
+  if (!conversations) {
+    return (
+      <div className="space-y-2 px-1">
+        {[1, 2, 3, 4].map((row) => (
+          <Skeleton key={row} className="h-8" />
+        ))}
+      </div>
+    );
+  }
+  if (conversations.length === 0) {
+    return (
+      <p className="px-3 py-2 text-sm text-muted-foreground">
+        Your conversations will be listed here.
+      </p>
+    );
+  }
+  return groupByDate(conversations).map(([label, group]) => (
+    <section key={label} className="mb-2">
+      <h2 className="px-3 py-1 text-xs text-muted-foreground">{label}</h2>
+      {group.map(({ id, title }) => (
+        <button
+          key={id}
+          type="button"
+          dir="auto"
+          disabled={disabled}
+          aria-current={id === activeId ? "true" : undefined}
+          onClick={() => onSelect(id)}
+          className={cn(
+            "block w-full truncate rounded-lg px-3 py-2 text-start text-sm transition-colors hover:bg-muted disabled:opacity-60",
+            id === activeId ? "bg-muted font-medium" : "text-muted-foreground",
+          )}
+        >
+          {title}
+        </button>
+      ))}
+    </section>
+  ));
+}
+
+interface SidebarSectionProps {
+  icon: LucideIcon;
+  title: string;
+  empty: string;
+  defaultOpen?: boolean;
+  children: ReactNode[];
+}
+
+function SidebarSection({ icon: Icon, title, empty, defaultOpen, children }: SidebarSectionProps) {
+  return (
+    <details open={defaultOpen} className="group border-t border-border px-3 py-2 text-sm">
+      <summary className="flex cursor-pointer list-none items-center gap-2 py-1.5 font-medium hover:text-foreground">
+        <Icon className="size-4 text-muted-foreground" />
+        {title}
+        <ChevronDown className="ml-auto size-4 transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="max-h-52 overflow-y-auto">
+        {children.length > 0 ? (
+          children
+        ) : (
+          <p className="px-2 py-2 text-muted-foreground">{empty}</p>
+        )}
+      </div>
+    </details>
   );
 }

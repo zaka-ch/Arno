@@ -1,47 +1,47 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
-import { Toaster } from "sonner";
+import type { Metadata, Viewport } from "next";
+import type { ReactNode } from "react";
 
-import { AppProviders } from "@/components/shared/app-providers";
-import { SettingsProvider } from "@/lib/settings-context";
+import { AppearanceEffect } from "@/components/appearance-effect";
+import { Toaster } from "@/components/ui/toaster";
 
+import "@fontsource-variable/readex-pro";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
+const DESCRIPTION =
+  "An AI gym coach that speaks Darja. Plans your workouts, counts your meals and remembers every PR.";
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+export const viewport: Viewport = { themeColor: "#12332a" };
 
 export const metadata: Metadata = {
-  title: "Arno — AI Fitness Coach",
-  description: "Your AI-powered fitness coach for workouts, nutrition, and progress tracking.",
-  icons: {
-    icon: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300'><rect width='300' height='300' rx='67' fill='white'/><path d='M150 75 L210 225 L188 225 L176 190 L124 190 L112 225 L90 225 Z' fill='%230f0f0f'/></svg>",
+  metadataBase: new URL("https://arnoai.vercel.app"),
+  openGraph: {
+    type: "website",
+    siteName: "Arno",
+    title: "Your coach speaks Darja",
+    description: DESCRIPTION,
   },
+  twitter: { card: "summary_large_image" },
+  title: { default: "Arno — AI Fitness Coach", template: "Arno — %s" },
+  description: DESCRIPTION,
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+/** Runs before the first paint, so light-theme users do not see a dark flash. */
+const EARLY_THEME = `try {
+  const { theme, accentColor } = JSON.parse(localStorage.getItem("arno-settings")).appearance;
+  const light = theme === "light" || (theme === "system" && matchMedia("(prefers-color-scheme: light)").matches);
+  document.documentElement.classList.toggle("light", light);
+  document.documentElement.dataset.accent = accentColor;
+} catch {}`;
+
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html
-      lang="en"
-      className={`dark ${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-      suppressHydrationWarning
-    >
-      <body className="min-h-full bg-background font-sans text-foreground">
-        <SettingsProvider>
-          <AppProviders>{children}</AppProviders>
-        </SettingsProvider>
-        <Toaster richColors position="bottom-center" />
+    <html lang="en" className="h-full antialiased" suppressHydrationWarning>
+      <body className="min-h-full font-sans">
+        <script dangerouslySetInnerHTML={{ __html: EARLY_THEME }} />
+        <AppearanceEffect />
+        {children}
+        <Toaster />
         <Analytics />
       </body>
     </html>
