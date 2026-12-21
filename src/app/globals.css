@@ -1,11 +1,10 @@
 @import "tailwindcss";
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
 
-/* Arno — v0 fitness theme (lime accents) + shadcn tokens */
+/* Dark is the default theme. --primary is overridden by the accent color setting. */
 :root {
+  color-scheme: dark;
   --background: oklch(0.1 0.005 240);
   --foreground: oklch(0.98 0 0);
   --card: oklch(0.13 0.005 240);
@@ -18,30 +17,26 @@
   --secondary-foreground: oklch(0.98 0 0);
   --muted: oklch(0.2 0.005 240);
   --muted-foreground: oklch(0.6 0.01 240);
-  --accent: oklch(0.85 0.2 130);
-  --accent-foreground: oklch(0.1 0.02 130);
+  --accent: var(--primary);
+  --accent-foreground: var(--primary-foreground);
   --destructive: oklch(0.55 0.22 25);
   --destructive-foreground: oklch(0.98 0 0);
   --border: oklch(0.25 0.01 240);
   --input: oklch(0.18 0.005 240);
-  --ring: oklch(0.85 0.2 130);
-  --chart-1: oklch(0.85 0.2 130);
-  --chart-2: oklch(0.65 0.15 180);
-  --chart-3: oklch(0.7 0.12 240);
-  --chart-4: oklch(0.75 0.18 85);
-  --chart-5: oklch(0.6 0.2 30);
+  --ring: var(--primary);
   --radius: 0.75rem;
   --sidebar: oklch(0.08 0.005 240);
   --sidebar-foreground: oklch(0.98 0 0);
-  --sidebar-primary: oklch(0.85 0.2 130);
-  --sidebar-primary-foreground: oklch(0.1 0.02 130);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
   --sidebar-accent: oklch(0.15 0.005 240);
   --sidebar-accent-foreground: oklch(0.98 0 0);
   --sidebar-border: oklch(0.2 0.01 240);
-  --sidebar-ring: oklch(0.85 0.2 130);
+  --sidebar-ring: var(--primary);
 }
 
 .light {
+  color-scheme: light;
   --background: oklch(0.98 0 0);
   --foreground: oklch(0.15 0.005 240);
   --card: oklch(1 0 0);
@@ -54,61 +49,21 @@
   --secondary-foreground: oklch(0.15 0.005 240);
   --muted: oklch(0.92 0.005 240);
   --muted-foreground: oklch(0.45 0.01 240);
-  --accent: oklch(0.55 0.2 130);
-  --accent-foreground: oklch(0.98 0 0);
+  --accent: var(--primary);
+  --accent-foreground: var(--primary-foreground);
   --destructive: oklch(0.55 0.22 25);
   --destructive-foreground: oklch(0.98 0 0);
   --border: oklch(0.88 0.01 240);
   --input: oklch(0.92 0.005 240);
-  --ring: oklch(0.55 0.2 130);
-  --chart-1: oklch(0.55 0.2 130);
-  --chart-2: oklch(0.5 0.15 180);
-  --chart-3: oklch(0.5 0.12 240);
-  --chart-4: oklch(0.6 0.18 85);
-  --chart-5: oklch(0.5 0.2 30);
+  --ring: var(--primary);
   --sidebar: oklch(0.96 0.005 240);
   --sidebar-foreground: oklch(0.15 0.005 240);
-  --sidebar-primary: oklch(0.55 0.2 130);
-  --sidebar-primary-foreground: oklch(0.98 0 0);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
   --sidebar-accent: oklch(0.92 0.005 240);
   --sidebar-accent-foreground: oklch(0.15 0.005 240);
   --sidebar-border: oklch(0.88 0.01 240);
-  --sidebar-ring: oklch(0.55 0.2 130);
-}
-
-.dark {
-  --background: oklch(0.1 0.005 240);
-  --foreground: oklch(0.98 0 0);
-  --card: oklch(0.13 0.005 240);
-  --card-foreground: oklch(0.98 0 0);
-  --popover: oklch(0.13 0.005 240);
-  --popover-foreground: oklch(0.98 0 0);
-  --primary: oklch(0.85 0.2 130);
-  --primary-foreground: oklch(0.1 0.02 130);
-  --secondary: oklch(0.18 0.005 240);
-  --secondary-foreground: oklch(0.98 0 0);
-  --muted: oklch(0.2 0.005 240);
-  --muted-foreground: oklch(0.6 0.01 240);
-  --accent: oklch(0.85 0.2 130);
-  --accent-foreground: oklch(0.1 0.02 130);
-  --destructive: oklch(0.55 0.22 25);
-  --destructive-foreground: oklch(0.98 0 0);
-  --border: oklch(0.25 0.01 240);
-  --input: oklch(0.18 0.005 240);
-  --ring: oklch(0.85 0.2 130);
-  --chart-1: oklch(0.85 0.2 130);
-  --chart-2: oklch(0.65 0.15 180);
-  --chart-3: oklch(0.7 0.12 240);
-  --chart-4: oklch(0.75 0.18 85);
-  --chart-5: oklch(0.6 0.2 30);
-  --sidebar: oklch(0.08 0.005 240);
-  --sidebar-foreground: oklch(0.98 0 0);
-  --sidebar-primary: oklch(0.85 0.2 130);
-  --sidebar-primary-foreground: oklch(0.1 0.02 130);
-  --sidebar-accent: oklch(0.15 0.005 240);
-  --sidebar-accent-foreground: oklch(0.98 0 0);
-  --sidebar-border: oklch(0.2 0.01 240);
-  --sidebar-ring: oklch(0.85 0.2 130);
+  --sidebar-ring: var(--primary);
 }
 
 @theme inline {
@@ -133,11 +88,6 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -188,14 +138,6 @@
   display: none;
 }
 
-.delay-150 {
-  animation-delay: 150ms;
-}
-
-.delay-300 {
-  animation-delay: 300ms;
-}
-
 .bg-grid-pattern {
   background-image:
     linear-gradient(rgba(163, 230, 53, 0.03) 1px, transparent 1px),
@@ -241,4 +183,56 @@
 
 .compact .space-y-6 > * + * {
   margin-top: 1rem;
+}
+
+/* Arno's replies */
+.markdown > * + * {
+  margin-top: 0.5rem;
+}
+
+.markdown :is(h1, h2, h3, h4) {
+  margin-top: 1rem;
+  font-weight: 700;
+}
+
+.markdown :is(ul, ol) {
+  padding-inline-start: 1.25rem;
+}
+
+.markdown ul {
+  list-style: disc;
+}
+
+.markdown ol {
+  list-style: decimal;
+}
+
+.markdown a {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.markdown code {
+  border-radius: 0.25rem;
+  background: var(--muted);
+  padding: 0.125rem 0.25rem;
+  font-size: 0.75rem;
+}
+
+.markdown table {
+  width: 100%;
+}
+
+.markdown :is(th, td) {
+  padding: 0.625rem 1rem;
+  text-align: start;
+}
+
+.markdown thead {
+  background: var(--muted);
+  white-space: nowrap;
+}
+
+.markdown tbody tr + tr {
+  border-top: 1px solid var(--border);
 }

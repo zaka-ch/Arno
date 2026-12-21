@@ -1,14 +1,19 @@
-import { OnboardingForm } from "@/components/account/onboarding-form";
-import { Metadata } from "next";
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Arno — Get Started",
-};
+import { OnboardingForm } from "@/components/profile/onboarding-form";
+import { getProfile } from "@/lib/data";
+import { getSession } from "@/lib/supabase/server";
 
-export default function OnboardingPage() {
+export const metadata: Metadata = { title: "Get started" };
+
+export default async function OnboardingPage() {
+  const { supabase, user } = await getSession();
+  if (!user) redirect("/account");
+
   return (
-    <div className="flex min-h-[80vh] items-center justify-center p-4">
-      <OnboardingForm />
-    </div>
+    <main className="flex min-h-dvh items-center justify-center p-4">
+      <OnboardingForm profile={await getProfile(supabase, user.id)} />
+    </main>
   );
 }
