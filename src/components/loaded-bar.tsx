@@ -10,11 +10,13 @@ interface LoadedBarProps {
   plates: readonly Plate[];
   /** Length of bare bar before the plates, in the drawing's units (plates are 100 tall). */
   shaft?: number;
+  /** Slides the plates onto the bar one by one. */
+  animated?: boolean;
   className?: string;
 }
 
 /** One end of a barbell, loaded with these plates. */
-export function LoadedBar({ plates, shaft = 24, className }: LoadedBarProps) {
+export function LoadedBar({ plates, shaft = 24, animated, className }: LoadedBarProps) {
   const starts = plates.map((_, index) =>
     plates.slice(0, index).reduce((x, plate) => x + plate.width + GAP, shaft + COLLAR + GAP),
   );
@@ -42,6 +44,8 @@ export function LoadedBar({ plates, shaft = 24, className }: LoadedBarProps) {
       {plates.map((plate, index) => (
         <rect
           key={index}
+          className={animated ? "load-plate" : undefined}
+          style={{ animationDelay: `${index * 140}ms` }}
           x={starts[index]}
           y={middle - plate.height / 2}
           width={plate.width}

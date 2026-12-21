@@ -2,9 +2,12 @@ import { X } from "lucide-react";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
-import { calculateTargets, type Macros } from "@/lib/macros";
+import type { Meal } from "@/lib/data";
+import { calculateTargets, sumMacros, type Macros } from "@/lib/macros";
 import type { Profile } from "@/lib/profile";
 import { cn } from "@/lib/utils";
+
+import { DeleteButton } from "./delete-button";
 
 const MACROS = [
   { key: "protein_g", label: "Protein", color: "var(--plate-red)" },
@@ -12,17 +15,16 @@ const MACROS = [
   { key: "fat_g", label: "Fat", color: "var(--plate-blue)" },
 ] as const;
 
-const NOTHING_EATEN: Macros = { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0 };
-
 interface MacrosPanelProps {
   isOpen: boolean;
   onClose: () => void;
   profile: Profile;
-  /** What was eaten today. Null while loading. */
-  totals: Macros | null;
+  /** What was eaten today. */
+  meals: Meal[];
+  onDeleteMeal: (id: string) => void;
 }
 
-export function MacrosPanel({ isOpen, onClose, profile, totals }: MacrosPanelProps) {
+export function MacrosPanel({ isOpen, onClose, profile, meals, onDeleteMeal }: MacrosPanelProps) {
   const targets = calculateTargets(profile);
 
   return (
@@ -43,7 +45,7 @@ export function MacrosPanel({ isOpen, onClose, profile, totals }: MacrosPanelPro
 
       <div className="px-5 py-4">
         {targets ? (
-          <Progress eaten={totals ?? NOTHING_EATEN} targets={targets} />
+          <Progress eaten={sumMacros(meals)} targets={targets} />
         ) : (
           <p className="text-sm text-muted-foreground">
             Add your age in{" "}
@@ -51,6 +53,33 @@ export function MacrosPanel({ isOpen, onClose, profile, totals }: MacrosPanelPro
               Settings
             </Link>{" "}
             to see your daily targets.
+          </p>
+        )}
+
+        <h3 className="mt-10 text-sm font-medium">Meals</h3>
+        {meals.length > 0 ? (
+          <ul className="mt-2 divide-y divide-border">
+            {meals.map(({ id, meal_name, calories }) => (
+              <li key={id} className="flex items-center gap-2 py-2 text-sm">
+                <span dir="auto" className="min-w-0 flex-1">
+                  {meal_name}
+                </span>
+                <span className="text-muted-foreground tabular-nums">{calories} kcal</span>
+                <DeleteButton
+                  label={`Delete meal: ${meal_name}`}
+                  onClick={() => onDeleteMeal(id)}
+                />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-sm text-muted-foreground">
+            Tell Arno what you ate and it will be listed here.
+          </p>
+        )}
+        {targets && (
+          <p className="mt-8 text-xs text-muted-foreground">
+            Targets are estimates from your profile.
           </p>
         )}
       </div>
@@ -93,10 +122,6 @@ function Progress({ eaten, targets }: { eaten: Macros; targets: Macros }) {
           </div>
         ))}
       </dl>
-
-      <p className="mt-8 text-xs text-muted-foreground">
-        Tell Arno what you ate and it counts here. Targets are estimates from your profile.
-      </p>
     </>
   );
 }

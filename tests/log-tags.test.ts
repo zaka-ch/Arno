@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { extractLogs, formatLogTags } from "@/lib/ai/log-tags";
+import { extractLogs, removeLogTags } from "@/lib/ai/log-tags";
 
 const MEAL =
   '[LOG_MEAL:{"meal_name":"3 eggs","calories":233.6,"protein_g":19,"carbs_g":2,"fat_g":16}]';
@@ -23,17 +23,15 @@ test("treats 0 reps as not stated", () => {
 test("ignores broken or impossible tags", () => {
   const text = '[LOG_MEAL:{oops}] [LOG_PR:{"exercise":"Squat","weight_kg":-5}]';
   expect(extractLogs(text)).toEqual({ meals: [], records: [] });
-  expect(formatLogTags(text)).toBe("");
+  expect(removeLogTags(text)).toBe("");
 });
 
-test("shows tags as readable lines", () => {
-  expect(formatLogTags(`Bravo!\n${RECORD}`)).toBe(
-    "Bravo!\n\n\n🏆 **PR logged:** Bench press — 100 kg × 5 reps",
-  );
+test("leaves only the text of the reply", () => {
+  expect(removeLogTags(`Bravo!\n${RECORD}`)).toBe("Bravo!");
 });
 
 test("hides a tag at every point while it is being streamed", () => {
   for (let length = 1; length < RECORD.length; length++) {
-    expect(formatLogTags(`Bravo! ${RECORD.slice(0, length)}`)).toBe("Bravo!");
+    expect(removeLogTags(`Bravo! ${RECORD.slice(0, length)}`)).toBe("Bravo!");
   }
 });

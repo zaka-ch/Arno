@@ -3,7 +3,7 @@ import { z } from "zod";
 /**
  * Arno logs meals and lifts by ending a reply with tags such as
  * [LOG_PR:{"exercise":"Bench press","weight_kg":100,"reps":5}].
- * The server saves them; the chat shows them as a readable line.
+ * The server saves them; the chat shows each one as a card.
  */
 
 const grams = z.coerce.number().min(0).max(2000).catch(0);
@@ -58,20 +58,10 @@ export function extractLogs(text: string): { meals: MealLog[]; records: RecordLo
   };
 }
 
-/** Turns tags into readable lines and hides a tag that is still being streamed. */
-export function formatLogTags(text: string): string {
-  return text
-    .replace(MEAL_TAG, (_, json) => {
-      const meal = parseTag(mealSchema, json);
-      if (!meal) return "";
-      return `\n\n📊 **Meal logged:** ${meal.meal_name} — ${meal.calories} kcal, ${meal.protein_g}g protein, ${meal.carbs_g}g carbs, ${meal.fat_g}g fat`;
-    })
-    .replace(RECORD_TAG, (_, json) => {
-      const record = parseTag(recordSchema, json);
-      if (!record) return "";
-      const reps = record.reps ? ` × ${record.reps} reps` : "";
-      return `\n\n🏆 **PR logged:** ${record.exercise} — ${record.weight_kg} kg${reps}`;
-    })
-    .replace(UNFINISHED_TAG, "")
-    .trim();
+/** The reply without its tags, or the start of one that is still being streamed. */
+export function removeLogTags(text: string): string {
+  return text.replace(MEAL_TAG, "").replace(RECORD_TAG, "").replace(UNFINISHED_TAG, "").trim();
 }
+
+/** Added to a reply when its logs could not be saved. */
+export const LOG_FAILED_TEXT = "⚠️ This could not be saved to your log.";

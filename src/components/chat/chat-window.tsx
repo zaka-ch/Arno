@@ -5,9 +5,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import {
-  deleteWorkout,
+  deleteEntry,
   loadTrainingData,
   saveWorkout,
+  type EntryKind,
   type TrainingData,
 } from "@/app/actions/training";
 import { Button } from "@/components/ui/button";
@@ -50,11 +51,20 @@ export function ChatWindow({ profile, email }: ChatWindowProps) {
   const chat = useChat(refresh);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  // Follow the reply, unless the user has scrolled up to read something.
+  const isAtBottom = useRef(true);
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
+    const list = scrollRef.current;
+    if (list && isAtBottom.current) list.scrollTop = list.scrollHeight;
   }, [chat.messages]);
 
+  function send(content: string, image?: string) {
+    isAtBottom.current = true;
+    void chat.send(content, image);
+  }
+
   function openConversation(action: () => void) {
+    isAtBottom.current = true;
     action();
     if (!isDesktop) setSidebarToggled(false);
   }
@@ -69,9 +79,9 @@ export function ChatWindow({ profile, email }: ChatWindowProps) {
     }
   }
 
-  async function handleDeleteWorkout(id: string) {
-    if (await deleteWorkout(id)) refresh();
-    else toast.error("That workout could not be deleted.");
+  async function handleDelete(kind: EntryKind, id: string) {
+    if (await deleteEntry(kind, id)) refresh();
+    else toast.error("That could not be deleted.");
   }
 
   return (
@@ -88,7 +98,7 @@ export function ChatWindow({ profile, email }: ChatWindowProps) {
         onSelectConversation={(id) => openConversation(() => void chat.loadConversation(id))}
         records={training?.records ?? []}
         workouts={training?.workouts ?? []}
-        onDeleteWorkout={handleDeleteWorkout}
+        onDelete={handleDelete}
       />
 
       <main
@@ -122,20 +132,26 @@ export function ChatWindow({ profile, email }: ChatWindowProps) {
           </Button>
         </header>
 
-        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+        <div
+          ref={scrollRef}
+          onScroll={({ currentTarget: list }) => {
+            isAtBottom.current = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+          }}
+          className="min-h-0 flex-1 overflow-y-auto"
+        >
           <div className="mx-auto h-full max-w-3xl px-4 pt-8">
             <MessageList
               firstName={profile.full_name?.split(" ")[0] ?? ""}
               messages={chat.messages}
               isReplying={chat.isReplying}
-              onSuggestion={chat.send}
+              onSuggestion={send}
               onSaveWorkout={handleSaveWorkout}
             />
           </div>
         </div>
 
         <ChatInput
-          onSend={chat.send}
+          onSend={send}
           disabled={chat.isReplying}
           showQuickActions={chat.messages.length > 0}
         />
@@ -145,7 +161,8 @@ export function ChatWindow({ profile, email }: ChatWindowProps) {
         isOpen={macrosOpen}
         onClose={() => setMacrosOpen(false)}
         profile={profile}
-        totals={training?.totals ?? null}
+        meals={training?.meals ?? []}
+        onDeleteMeal={(id) => handleDelete("meal", id)}
       />
     </div>
   );

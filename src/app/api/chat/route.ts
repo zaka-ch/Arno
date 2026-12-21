@@ -3,11 +3,12 @@ import type { ChatCompletionMessageParam } from "groq-sdk/resources/chat/complet
 import { NextResponse } from "next/server";
 
 import { chatRequestSchema, type ChatErrorCode, type ChatRequest } from "@/lib/ai/chat-request";
-import { extractLogs, formatLogTags } from "@/lib/ai/log-tags";
+import { extractLogs, LOG_FAILED_TEXT } from "@/lib/ai/log-tags";
 import { MAX_COMPLETION_TOKENS, reasoningOptions, TEXT_MODEL, VISION_MODEL } from "@/lib/ai/models";
 import { buildSystemPrompt } from "@/lib/ai/prompt";
-import { getPersonalRecords, getProfile, getTodayTotals } from "@/lib/data";
+import { getPersonalRecords, getProfile, getTodayMeals } from "@/lib/data";
 import { startOfToday, today } from "@/lib/dates";
+import { sumMacros } from "@/lib/macros";
 import { getSession, type ServerClient } from "@/lib/supabase/server";
 
 export const maxDuration = 60;
@@ -36,10 +37,10 @@ export async function POST(request: Request) {
         content,
       });
 
-    const [profile, records, totals] = await Promise.all([
+    const [profile, records, meals] = await Promise.all([
       getProfile(supabase, user.id),
       getPersonalRecords(supabase, user.id),
-      getTodayTotals(supabase, user.id),
+      getTodayMeals(supabase, user.id),
     ]);
 
     // The daily limit counts saved messages, so an unsaved one must not reach Groq.
@@ -50,7 +51,10 @@ export async function POST(request: Request) {
     const completion = await new Groq().chat.completions.create({
       model,
       messages: [
-        { role: "system", content: buildSystemPrompt({ profile, records, totals }) },
+        {
+          role: "system",
+          content: buildSystemPrompt({ profile, records, totals: sumMacros(meals) }),
+        },
         ...toGroqMessages(messages, image),
       ],
       stream: true,
@@ -87,9 +91,9 @@ export async function POST(request: Request) {
 
         // Save before closing: the server may stop as soon as the response ends.
         if (!(await saveLogs(supabase, user.id, reply))) {
-          send("\n\n⚠️ This could not be saved to your log.");
+          send(`\n\n${LOG_FAILED_TEXT}`);
         }
-        await saveMessage("assistant", formatLogTags(reply));
+        await saveMessage("assistant", reply);
         if (connected) controller.close();
       },
     });

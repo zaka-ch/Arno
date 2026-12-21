@@ -3,9 +3,10 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import type { Message } from "@/hooks/use-chat";
-import { formatLogTags } from "@/lib/ai/log-tags";
+import { extractLogs, LOG_FAILED_TEXT, removeLogTags } from "@/lib/ai/log-tags";
 import { cn } from "@/lib/utils";
 
+import { MealCard, RecordCard } from "./log-cards";
 import { Markdown } from "./markdown";
 
 interface MessageListProps {
@@ -66,7 +67,9 @@ interface ReplyProps {
 }
 
 function Reply({ message, isStreaming, onSaveWorkout }: ReplyProps) {
-  const text = formatLogTags(message.content);
+  const text = removeLogTags(message.content);
+  const { meals, records } = extractLogs(message.content);
+  const wasLogged = !message.content.includes(LOG_FAILED_TEXT);
 
   async function copy() {
     try {
@@ -77,11 +80,21 @@ function Reply({ message, isStreaming, onSaveWorkout }: ReplyProps) {
     }
   }
 
-  if (!text) return isStreaming && <TypingDots />;
+  if (!message.content) return isStreaming && <TypingDots />;
 
   return (
     <div>
       <Markdown onSaveTable={isStreaming ? undefined : onSaveWorkout}>{text}</Markdown>
+      {wasLogged && (
+        <>
+          {records.map((record, index) => (
+            <RecordCard key={index} record={record} />
+          ))}
+          {meals.map((meal, index) => (
+            <MealCard key={index} meal={meal} />
+          ))}
+        </>
+      )}
       {!isStreaming && !message.isError && (
         <Button
           variant="ghost"

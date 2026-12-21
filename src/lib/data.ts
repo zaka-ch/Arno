@@ -10,6 +10,11 @@ export interface PersonalRecord {
   reps: number | null;
 }
 
+export interface Meal extends Macros {
+  id: string;
+  meal_name: string;
+}
+
 export interface SavedWorkout {
   id: string;
   name: string;
@@ -56,23 +61,16 @@ export async function getPersonalRecords(
   return [...best.values()];
 }
 
-export async function getTodayTotals(supabase: ServerClient, userId: string): Promise<Macros> {
+export async function getTodayMeals(supabase: ServerClient, userId: string): Promise<Meal[]> {
   const { data, error } = await supabase
     .from("calorie_logs")
-    .select("calories, protein_g, carbs_g, fat_g")
+    .select("id, meal_name, calories, protein_g, carbs_g, fat_g")
     .eq("user_id", userId)
     .eq("date", today())
-    .returns<Macros[]>();
+    .order("created_at")
+    .returns<Meal[]>();
   logError("calorie_logs", error);
-
-  const totals: Macros = { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0 };
-  for (const meal of data ?? []) {
-    totals.calories += meal.calories;
-    totals.protein_g += meal.protein_g;
-    totals.carbs_g += meal.carbs_g;
-    totals.fat_g += meal.fat_g;
-  }
-  return totals;
+  return data ?? [];
 }
 
 export async function getSavedWorkouts(

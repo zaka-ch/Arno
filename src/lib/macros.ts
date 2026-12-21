@@ -7,6 +7,17 @@ export interface Macros {
   fat_g: number;
 }
 
+export function sumMacros(items: Macros[]): Macros {
+  const total: Macros = { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0 };
+  for (const item of items) {
+    total.calories += item.calories;
+    total.protein_g += item.protein_g;
+    total.carbs_g += item.carbs_g;
+    total.fat_g += item.fat_g;
+  }
+  return total;
+}
+
 const MODERATE_ACTIVITY = 1.55;
 const PROTEIN_PER_KG = 2.2;
 const FAT_CALORIE_SHARE = 0.25;

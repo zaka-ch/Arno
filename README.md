@@ -44,4 +44,4 @@ supabase/schema.sql Tables, policies and indexes
 `use-chat.ts` posts the conversation to `/api/chat`. The route checks the user and the daily
 limit, adds the profile, personal records and today's food to the prompt, and streams Groq's
 reply. When Arno logs something, the reply ends with a tag such as `[LOG_PR:{...}]`. The server
-saves it, and the chat shows it as a readable line (`lib/ai/log-tags.ts`).
+saves it, and the chat shows it as a card (`lib/ai/log-tags.ts`).

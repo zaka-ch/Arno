@@ -13,6 +13,7 @@ import {
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
+import type { EntryKind } from "@/app/actions/training";
 import { ArnoLogo } from "@/components/arno-logo";
 import { LoadedBar } from "@/components/loaded-bar";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,7 @@ import { isBarbellLift, platesPerSide } from "@/lib/plates";
 import { signOut } from "@/lib/sign-out";
 import { cn } from "@/lib/utils";
 
+import { DeleteButton } from "./delete-button";
 import { WorkoutDialog } from "./workout-dialog";
 
 interface ChatSidebarProps {
@@ -39,7 +41,7 @@ interface ChatSidebarProps {
   onSelectConversation: (id: string) => void;
   records: PersonalRecord[];
   workouts: SavedWorkout[];
-  onDeleteWorkout: (id: string) => void;
+  onDelete: (kind: EntryKind, id: string) => void;
 }
 
 export function ChatSidebar({
@@ -54,7 +56,7 @@ export function ChatSidebar({
   onSelectConversation,
   records,
   workouts,
-  onDeleteWorkout,
+  onDelete,
 }: ChatSidebarProps) {
   const [openWorkout, setOpenWorkout] = useState<SavedWorkout | null>(null);
 
@@ -120,7 +122,7 @@ export function ChatSidebar({
           empty="No PRs yet. Tell Arno about a lift!"
         >
           {records.map(({ id, exercise, weight_kg, reps }) => (
-            <div key={id} className="flex items-center gap-3 px-2 py-2">
+            <div key={id} className="flex items-center gap-2 py-2 pl-2">
               <div className="min-w-0 flex-1">
                 <p className="truncate first-letter:uppercase">{exercise}</p>
                 <p className="text-muted-foreground tabular-nums">
@@ -130,6 +132,10 @@ export function ChatSidebar({
               {isBarbellLift(exercise) && (
                 <LoadedBar plates={platesPerSide(weight_kg)} className="h-10" />
               )}
+              <DeleteButton
+                label={`Delete PR: ${exercise}`}
+                onClick={() => onDelete("record", id)}
+              />
             </div>
           ))}
         </SidebarSection>
@@ -158,7 +164,7 @@ export function ChatSidebar({
           workout={openWorkout}
           onClose={() => setOpenWorkout(null)}
           onDelete={() => {
-            onDeleteWorkout(openWorkout.id);
+            onDelete("workout", openWorkout.id);
             setOpenWorkout(null);
           }}
         />
