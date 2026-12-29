@@ -1,5 +1,6 @@
 export const TEXT_MODEL = process.env.GROQ_TEXT_MODEL || "openai/gpt-oss-120b";
 export const VISION_MODEL = process.env.GROQ_VISION_MODEL || "qwen/qwen3.8-27b";
+export const EXTRACTION_MODEL = process.env.GROQ_EXTRACTION_MODEL || "openai/gpt-oss-120b";
 
 // Reasoning tokens may count toward this limit, so it is higher than an answer needs.
 export const MAX_COMPLETION_TOKENS = 2048;

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { extractLogs, removeLogTags } from "@/lib/ai/log-tags";
+import { extractLogs, formatLogTags, removeLogTags } from "@/lib/ai/log-tags";
 
 const MEAL =
   '[LOG_MEAL:{"meal_name":"3 eggs","calories":233.6,"protein_g":19,"carbs_g":2,"fat_g":16}]';
@@ -34,4 +34,15 @@ test("hides a tag at every point while it is being streamed", () => {
   for (let length = 1; length < RECORD.length; length++) {
     expect(removeLogTags(`Bravo! ${RECORD.slice(0, length)}`)).toBe("Bravo!");
   }
+});
+
+test("formats server-saved logs back into UI card tags", () => {
+  const tags = formatLogTags({
+    records: [{ exercise: "Bench press", weight_kg: 100, reps: 5 }],
+    meals: [{ meal_name: "2 eggs and bread", calories: 250, protein_g: 15, carbs_g: 20, fat_g: 12 }],
+  });
+  expect(extractLogs(tags)).toEqual({
+    records: [{ exercise: "Bench press", weight_kg: 100, reps: 5 }],
+    meals: [{ meal_name: "2 eggs and bread", calories: 250, protein_g: 15, carbs_g: 20, fat_g: 12 }],
+  });
 });

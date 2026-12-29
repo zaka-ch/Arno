@@ -3,18 +3,45 @@ import type { ChatCompletionMessageParam } from "groq-sdk/resources/chat/complet
 import { NextResponse } from "next/server";
 
 import { chatRequestSchema, type ChatErrorCode, type ChatRequest } from "@/lib/ai/chat-request";
-import { extractLogs, LOG_FAILED_TEXT } from "@/lib/ai/log-tags";
+import {
+  extractFromMessage,
+  extractLastWorkoutTable,
+  type ExtractionResult,
+} from "@/lib/ai/extract";
+import { detectLanguageHint } from "@/lib/ai/language";
+import { formatLogTags, removeLogTags } from "@/lib/ai/log-tags";
 import { MAX_COMPLETION_TOKENS, reasoningOptions, TEXT_MODEL, VISION_MODEL } from "@/lib/ai/models";
 import { buildSystemPrompt } from "@/lib/ai/prompt";
 import { getPersonalRecords, getProfile, getTodayMeals } from "@/lib/data";
 import { startOfToday, today } from "@/lib/dates";
 import { sumMacros } from "@/lib/macros";
+import type { Profile } from "@/lib/profile";
 import { getSession, type ServerClient } from "@/lib/supabase/server";
 
 export const maxDuration = 60;
 
 const DAILY_MESSAGE_LIMIT = Number(process.env.DAILY_MESSAGE_LIMIT) || 50;
 const PHOTO_ONLY_TEXT = "📷 Photo";
+
+const EMPTY_PROFILE: Profile = {
+  full_name: null,
+  age: null,
+  current_weight: null,
+  height: null,
+  gender: null,
+  fitness_goal: null,
+  gym_experience: null,
+  preferred_split: null,
+};
+
+interface SaveSummary {
+  savedMeals: ExtractionResult["meals"];
+  savedRecords: ExtractionResult["records"];
+  savedWeightKg: number | null;
+  savedWorkoutName: string | null;
+  missingWorkoutTable: boolean;
+  failedKinds: string[];
+}
 
 export async function POST(request: Request) {
   const { supabase, user } = await getSession();
@@ -47,13 +74,33 @@ export async function POST(request: Request) {
     const question = messages[messages.length - 1].content.trim();
     if (!(await saveMessage("user", question || PHOTO_ONLY_TEXT))) return failure("FAILED", 500);
 
+    const groq = new Groq();
+    const extracted = await extractFromMessage(groq, { messages, image });
+    const summary = await persistExtracted(supabase, user.id, conversationId, messages, extracted);
+
+    const activeProfile =
+      summary.savedWeightKg !== null
+        ? { ...(profile ?? EMPTY_PROFILE), current_weight: summary.savedWeightKg }
+        : profile;
+    const updatedRecords = [
+      ...summary.savedRecords.map((record, index) => ({ id: `new-${index}`, ...record })),
+      ...records,
+    ];
+    const updatedTotals = sumMacros([...meals, ...summary.savedMeals]);
+
     const model = image ? VISION_MODEL : TEXT_MODEL;
-    const completion = await new Groq().chat.completions.create({
+    const completion = await groq.chat.completions.create({
       model,
       messages: [
         {
           role: "system",
-          content: buildSystemPrompt({ profile, records, totals: sumMacros(meals) }),
+          content: buildSystemPrompt({
+            profile: activeProfile,
+            records: updatedRecords,
+            totals: updatedTotals,
+            languageHint: detectLanguageHint(messages),
+            saveContext: buildSaveContext(extracted, summary),
+          }),
         },
         ...toGroqMessages(messages, image),
       ],
@@ -89,11 +136,29 @@ export async function POST(request: Request) {
           send("\n\n⚠️ The reply was cut off. Please try again.");
         }
 
-        // Save before closing: the server may stop as soon as the response ends.
-        if (!(await saveLogs(supabase, user.id, reply))) {
-          send(`\n\n${LOG_FAILED_TEXT}`);
+        // If the user asked to generate and save a workout in the same turn, save the generated table.
+        if (extracted.saveWorkout.requested && summary.missingWorkoutTable) {
+          const generated = extractLastWorkoutTable([{ role: "assistant", content: reply }]);
+          if (generated) {
+            const workoutName =
+              extracted.saveWorkout.name || generated.name || defaultWorkoutName();
+            await insert(supabase, "workout_plans", {
+              user_id: user.id,
+              name: workoutName,
+              content: generated.content,
+            });
+          }
         }
-        await saveMessage("assistant", reply);
+
+        // Save before closing: the server may stop as soon as the response ends.
+        const tags = formatLogTags({
+          meals: summary.savedMeals,
+          records: summary.savedRecords,
+        });
+        if (tags) send(`\n${tags}`);
+
+        const persistedReply = [removeLogTags(reply), tags].filter(Boolean).join("\n");
+        await saveMessage("assistant", persistedReply);
         if (connected) controller.close();
       },
     });
@@ -108,6 +173,15 @@ export async function POST(request: Request) {
 
 function failure(error: ChatErrorCode, status: number) {
   return NextResponse.json({ error }, { status });
+}
+
+function defaultWorkoutName(): string {
+  const date = new Date().toLocaleDateString("en-GB", {
+    timeZone: "Africa/Algiers",
+    day: "numeric",
+    month: "short",
+  });
+  return `Workout, ${date}`;
 }
 
 /** Only the newest photo is sent: the text model rejects images, and old ones cost tokens. */
@@ -145,23 +219,170 @@ async function countMessagesToday(supabase: ServerClient, userId: string): Promi
   return count ?? 0;
 }
 
-async function saveLogs(supabase: ServerClient, userId: string, reply: string): Promise<boolean> {
-  const { meals, records } = extractLogs(reply);
-  const results = await Promise.all([
-    meals.length === 0 ||
+async function findLastWorkoutTable(
+  supabase: ServerClient,
+  userId: string,
+  conversationId: string,
+  messages: ChatRequest["messages"],
+): Promise<{ name: string | null; content: string } | null> {
+  const inWindow = extractLastWorkoutTable(messages);
+  if (inWindow) return inWindow;
+
+  const { data, error } = await supabase
+    .from("chat_messages")
+    .select("role, content")
+    .eq("user_id", userId)
+    .eq("conversation_id", conversationId)
+    .eq("role", "assistant")
+    .order("created_at", { ascending: false })
+    .limit(10);
+
+  if (error) {
+    console.error("[chat] select chat_messages for workout:", error.message);
+    return null;
+  }
+  return data ? extractLastWorkoutTable([...data].reverse()) : null;
+}
+
+async function persistExtracted(
+  supabase: ServerClient,
+  userId: string,
+  conversationId: string,
+  messages: ChatRequest["messages"],
+  extracted: ExtractionResult,
+): Promise<SaveSummary> {
+  const failedKinds: string[] = [];
+  let savedMeals: ExtractionResult["meals"] = [];
+  let savedRecords: ExtractionResult["records"] = [];
+  let savedWeightKg: number | null = null;
+  let savedWorkoutName: string | null = null;
+  let missingWorkoutTable = false;
+
+  const tasks: Promise<void>[] = [];
+
+  if (extracted.meals.length > 0) {
+    tasks.push(
       insert(
         supabase,
         "calorie_logs",
-        meals.map((meal) => ({ ...meal, user_id: userId, date: today() })),
-      ),
-    records.length === 0 ||
+        extracted.meals.map((meal) => ({ ...meal, user_id: userId, date: today() })),
+      ).then((ok) => {
+        if (ok) savedMeals = extracted.meals;
+        else failedKinds.push("meal");
+      }),
+    );
+  }
+
+  if (extracted.records.length > 0) {
+    tasks.push(
       insert(
         supabase,
         "personal_records",
-        records.map((record) => ({ ...record, user_id: userId })),
-      ),
-  ]);
-  return results.every(Boolean);
+        extracted.records.map((record) => ({ ...record, user_id: userId })),
+      ).then((ok) => {
+        if (ok) savedRecords = extracted.records;
+        else failedKinds.push("personal record");
+      }),
+    );
+  }
+
+  if (extracted.bodyWeightKg !== null) {
+    const bodyWeightKg = extracted.bodyWeightKg;
+    tasks.push(
+      upsertProfileWeight(supabase, userId, bodyWeightKg).then((ok) => {
+        if (ok) savedWeightKg = bodyWeightKg;
+        else failedKinds.push("body weight");
+      }),
+    );
+  }
+
+  if (extracted.saveWorkout.requested) {
+    tasks.push(
+      findLastWorkoutTable(supabase, userId, conversationId, messages).then(async (table) => {
+        if (!table) {
+          missingWorkoutTable = true;
+          return;
+        }
+        const workoutName = extracted.saveWorkout.name || table.name || defaultWorkoutName();
+        const ok = await insert(supabase, "workout_plans", {
+          user_id: userId,
+          name: workoutName,
+          content: table.content,
+        });
+        if (ok) savedWorkoutName = workoutName;
+        else failedKinds.push("workout");
+      }),
+    );
+  }
+
+  await Promise.all(tasks);
+
+  return {
+    savedMeals,
+    savedRecords,
+    savedWeightKg,
+    savedWorkoutName,
+    missingWorkoutTable,
+    failedKinds,
+  };
+}
+
+function buildSaveContext(extracted: ExtractionResult, summary: SaveSummary): string | null {
+  const lines: string[] = [];
+
+  if (summary.savedMeals.length > 0) {
+    const items = summary.savedMeals
+      .map(
+        (m) =>
+          `${m.meal_name} (${m.calories} kcal, ${m.protein_g}g P, ${m.carbs_g}g C, ${m.fat_g}g F)`,
+      )
+      .join("; ");
+    lines.push(`Saved meal(s) to today's log: ${items}.`);
+  }
+  if (summary.savedRecords.length > 0) {
+    const items = summary.savedRecords
+      .map((r) => `${r.exercise} ${r.weight_kg} kg${r.reps ? ` x ${r.reps}` : ""}`)
+      .join("; ");
+    lines.push(`Saved personal record(s): ${items}.`);
+  }
+  if (summary.savedWeightKg !== null) {
+    lines.push(`Updated athlete body weight to ${summary.savedWeightKg} kg.`);
+  }
+  if (summary.savedWorkoutName) {
+    lines.push(`Saved workout plan "${summary.savedWorkoutName}" to My workouts.`);
+  }
+  if (summary.missingWorkoutTable) {
+    lines.push(
+      "The user asked to save a workout, but no workout table exists in this conversation yet. Let them know naturally or offer to create one.",
+    );
+  }
+  if (extracted.missingInfo) {
+    lines.push(
+      `Essential information is missing (${extracted.missingInfo}). Ask one short question for it so we can log it.`,
+    );
+  }
+  if (summary.failedKinds.length > 0) {
+    lines.push(
+      `SAVE FAILED ON OUR SIDE for: ${summary.failedKinds.join(", ")}. Tell the user clearly that the save failed on our side. NEVER guess or invent why it failed, and NEVER ask for a format, JSON, or brackets.`,
+    );
+  }
+
+  return lines.length > 0 ? lines.join("\n") : null;
+}
+
+async function upsertProfileWeight(
+  supabase: ServerClient,
+  userId: string,
+  currentWeight: number,
+): Promise<boolean> {
+  const { error } = await supabase
+    .from("profiles")
+    .upsert(
+      { id: userId, current_weight: currentWeight, updated_at: new Date().toISOString() },
+      { onConflict: "id" },
+    );
+  if (error) console.error("[chat] upsert profiles current_weight:", error.message);
+  return !error;
 }
 
 /** Supabase reports failures in `error` instead of throwing, so check it every time. */

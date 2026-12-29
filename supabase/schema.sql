@@ -165,3 +165,6 @@ CREATE INDEX IF NOT EXISTS idx_personal_records_user
   ON public.personal_records(user_id);
 CREATE INDEX IF NOT EXISTS idx_workout_plans_user
   ON public.workout_plans(user_id);
+
+-- 15. Refresh PostgREST schema cache immediately
+NOTIFY pgrst, 'reload schema';

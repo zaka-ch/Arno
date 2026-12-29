@@ -4,15 +4,18 @@ import { z } from "zod";
 
 import {
   getPersonalRecords,
+  getProfile,
   getSavedWorkouts,
   getTodayMeals,
   type Meal,
   type PersonalRecord,
   type SavedWorkout,
 } from "@/lib/data";
+import type { Profile } from "@/lib/profile";
 import { getSession } from "@/lib/supabase/server";
 
 export interface TrainingData {
+  profile: Profile | null;
   meals: Meal[];
   records: PersonalRecord[];
   workouts: SavedWorkout[];
@@ -23,12 +26,13 @@ export async function loadTrainingData(): Promise<TrainingData | null> {
   const { supabase, user } = await getSession();
   if (!user) return null;
 
-  const [meals, records, workouts] = await Promise.all([
+  const [profile, meals, records, workouts] = await Promise.all([
+    getProfile(supabase, user.id).catch(() => null),
     getTodayMeals(supabase, user.id),
     getPersonalRecords(supabase, user.id),
     getSavedWorkouts(supabase, user.id),
   ]);
-  return { meals, records, workouts };
+  return { profile, meals, records, workouts };
 }
 
 const workoutSchema = z.object({

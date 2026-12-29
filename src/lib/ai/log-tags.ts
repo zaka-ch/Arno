@@ -63,5 +63,19 @@ export function removeLogTags(text: string): string {
   return text.replace(MEAL_TAG, "").replace(RECORD_TAG, "").replace(UNFINISHED_TAG, "").trim();
 }
 
+/** Serializes server-saved logs so the chat UI and saved history render cards. */
+export function formatLogTags({
+  meals = [],
+  records = [],
+}: {
+  meals?: MealLog[];
+  records?: RecordLog[];
+}): string {
+  return [
+    ...records.map((record) => `[LOG_PR:${JSON.stringify(record)}]`),
+    ...meals.map((meal) => `[LOG_MEAL:${JSON.stringify(meal)}]`),
+  ].join("\n");
+}
+
 /** Added to a reply when its logs could not be saved. */
 export const LOG_FAILED_TEXT = "⚠️ This could not be saved to your log.";

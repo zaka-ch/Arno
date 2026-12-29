@@ -37,6 +37,7 @@ export function ChatWindow({ profile, email }: ChatWindowProps) {
 
   const [conversations, setConversations] = useState<Conversation[] | null>(null);
   const [training, setTraining] = useState<TrainingData | null>(null);
+  const activeProfile = training?.profile ?? profile;
 
   const refresh = useCallback(() => {
     fetchConversations()
@@ -89,7 +90,7 @@ export function ChatWindow({ profile, email }: ChatWindowProps) {
       <ChatSidebar
         isOpen={sidebarOpen}
         onClose={() => setSidebarToggled(false)}
-        name={profile.full_name ?? ""}
+        name={activeProfile.full_name ?? ""}
         email={email}
         conversations={conversations}
         activeConversationId={chat.conversationId}
@@ -141,7 +142,7 @@ export function ChatWindow({ profile, email }: ChatWindowProps) {
         >
           <div className="mx-auto h-full max-w-3xl px-4 pt-8">
             <MessageList
-              firstName={profile.full_name?.split(" ")[0] ?? ""}
+              firstName={activeProfile.full_name?.split(" ")[0] ?? ""}
               messages={chat.messages}
               isReplying={chat.isReplying}
               onSuggestion={send}
@@ -160,7 +161,7 @@ export function ChatWindow({ profile, email }: ChatWindowProps) {
       <MacrosPanel
         isOpen={macrosOpen}
         onClose={() => setMacrosOpen(false)}
-        profile={profile}
+        profile={activeProfile}
         meals={training?.meals ?? []}
         onDeleteMeal={(id) => handleDelete("meal", id)}
       />
